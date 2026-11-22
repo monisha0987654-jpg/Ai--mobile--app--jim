@@ -1,0 +1,8 @@
+{
+  "name": "TRANSFORM AI",
+  "description": "Adaptive AI fitness, daily workouts, Indian & global nutrition tracker, and Gemini coaching web companion.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
