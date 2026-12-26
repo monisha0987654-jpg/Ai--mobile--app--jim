@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { ChevronDown, ChevronUp, RotateCcw, Sparkles } from 'lucide-react';
+import { useMotionPreferences } from '@/lib/motion';
 
 interface FitnessTwin3DProps {
   heightCm: number;
@@ -16,10 +17,58 @@ interface FitnessTwin3DProps {
 type MuscleFocusKey = 'all' | 'upper' | 'core' | 'lower';
 type CameraPresetKey = 'studio' | 'front' | 'back' | 'side';
 
+function getGoalMuscleHighlights(goal: string): {
+  upper: number;
+  core: number;
+  lower: number;
+  summary: string;
+} {
+  switch (goal) {
+    case 'muscle_gain':
+    case 'hypertrophy':
+      return {
+        upper: 0.44,
+        core: 0.14,
+        lower: 0.3,
+        summary: 'Goal focus: Upper & Lower Hypertrophy Matrix',
+      };
+    case 'strength':
+    case 'athletic_performance':
+      return {
+        upper: 0.34,
+        core: 0.28,
+        lower: 0.38,
+        summary: 'Goal focus: Kinetic Force & Posterior Chain',
+      };
+    case 'fat_loss':
+    case 'body_recomposition':
+      return {
+        upper: 0.2,
+        core: 0.46,
+        lower: 0.28,
+        summary: 'Goal focus: Metabolic Core & Lean Conditioning',
+      };
+    case 'glute_leg_development':
+      return {
+        upper: 0.14,
+        core: 0.2,
+        lower: 0.48,
+        summary: 'Goal focus: Glute, Quad & Lower Chain Priority',
+      };
+    default:
+      return {
+        upper: 0.26,
+        core: 0.28,
+        lower: 0.28,
+        summary: 'Goal focus: Full Kinetic Balance',
+      };
+  }
+}
+
 const FOCUS_LABELS: Record<MuscleFocusKey, { title: string; detail: string }> = {
   all: {
-    title: 'Full Kinetic Balance',
-    detail: 'Balanced athletic posture reflecting current training volume and recovery aura.',
+    title: 'Goal-Weighted Kinetic Twin',
+    detail: 'Balanced athletic posture reflecting goal muscles and recovery aura.',
   },
   upper: {
     title: 'Shoulders, Chest & Upper Back',
@@ -57,19 +106,19 @@ function createStudioGridTexture(anisotropy: number): THREE.CanvasTexture {
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#0c0d12';
+    ctx.fillStyle = '#090B10';
     ctx.fillRect(0, 0, size, size);
 
     // Subtle radial ambient pool
     const grad = ctx.createRadialGradient(size / 2, size / 2, 24, size / 2, size / 2, size / 2);
-    grad.addColorStop(0, 'rgba(225, 29, 116, 0.22)');
-    grad.addColorStop(0.55, 'rgba(168, 85, 247, 0.08)');
-    grad.addColorStop(1, 'rgba(9, 9, 11, 0)');
+    grad.addColorStop(0, 'rgba(214, 185, 140, 0.22)');
+    grad.addColorStop(0.55, 'rgba(16, 185, 129, 0.08)');
+    grad.addColorStop(1, 'rgba(7, 8, 11, 0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
 
     // Concentric precision biometric rings
-    ctx.strokeStyle = 'rgba(192, 198, 212, 0.16)';
+    ctx.strokeStyle = 'rgba(203, 213, 225, 0.16)';
     ctx.lineWidth = 1.5;
     [90, 150, 210].forEach(r => {
       ctx.beginPath();
@@ -78,7 +127,7 @@ function createStudioGridTexture(anisotropy: number): THREE.CanvasTexture {
     });
 
     // Crosshairs
-    ctx.strokeStyle = 'rgba(244, 63, 142, 0.25)';
+    ctx.strokeStyle = 'rgba(214, 185, 140, 0.28)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(size / 2, 30);
@@ -101,11 +150,14 @@ export const FitnessTwin3D: React.FC<FitnessTwin3DProps> = ({
   recoveryScore,
   workoutsCompleted,
 }) => {
+  const { prefersReducedMotion, canAnimate } = useMotionPreferences();
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [mode, setMode] = useState<'current' | 'projected'>('current');
   const [focus, setFocus] = useState<MuscleFocusKey>('all');
   const [cameraPreset, setCameraPreset] = useState<CameraPresetKey>('studio');
   const [dockCollapsed, setDockCollapsed] = useState(false);
+  const [webglUnavailable, setWebglUnavailable] = useState(false);
+  const [flexPulseTick, setFlexPulseTick] = useState(0);
 
   // Sync live React UI controls cleanly into WebGL ref without tearing down renderer
   const liveParamsRef = useRef({
@@ -118,6 +170,9 @@ export const FitnessTwin3D: React.FC<FitnessTwin3DProps> = ({
     mode,
     focus,
     cameraPreset,
+    prefersReducedMotion,
+    canAnimate,
+    flexPulseUntil: 0,
   });
   liveParamsRef.current = {
     heightCm,
@@ -129,6 +184,9 @@ export const FitnessTwin3D: React.FC<FitnessTwin3DProps> = ({
     mode,
     focus,
     cameraPreset,
+    prefersReducedMotion,
+    canAnimate,
+    flexPulseUntil: liveParamsRef.current.flexPulseUntil,
   };
 
   useEffect(() => {
@@ -146,18 +204,30 @@ export const FitnessTwin3D: React.FC<FitnessTwin3DProps> = ({
     const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 60);
     camera.position.set(1.85, 1.55, 3.15);
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
-      powerPreference: 'high-performance',
-    });
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(width, height);
-    renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    container.appendChild(renderer.domElement);
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: !isSoftwareGl,
+        powerPreference: 'high-performance',
+      });
+      if (!renderer.getContext()) {
+        renderer.dispose();
+        throw new Error('WebGL context unavailable');
+      }
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(width, height);
+      renderer.shadowMap.enabled = !isSoftwareGl;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
+      setWebglUnavailable(false);
+    } catch {
+      setWebglUnavailable(true);
+      return;
+    }
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -194,13 +264,13 @@ export const FitnessTwin3D: React.FC<FitnessTwin3DProps> = ({
     keyLight.shadow.normalBias = 0.02;
     scene.add(keyLight);
 
-    const rimMagenta = new THREE.DirectionalLight(0xe11d74, 1.8);
-    rimMagenta.position.set(-2.8, 2.6, -2.5);
-    scene.add(rimMagenta);
+    const rimChampagne = new THREE.DirectionalLight(0xd6b98c, 1.75);
+    rimChampagne.position.set(-2.8, 2.6, -2.5);
+    scene.add(rimChampagne);
 
-    const fillViolet = new THREE.PointLight(0xa855f7, 1.4, 8);
-    fillViolet.position.set(2.0, 1.2, -1.8);
-    scene.add(fillViolet);
+    const fillEmerald = new THREE.PointLight(0x10b981, 1.35, 8);
+    fillEmerald.position.set(2.0, 1.2, -1.8);
+    scene.add(fillEmerald);
 
     // Pedestal & Studio Disc (grounded cleanly at y = 0)
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
@@ -208,7 +278,7 @@ export const FitnessTwin3D: React.FC<FitnessTwin3DProps> = ({
 
     const floorGeo = new THREE.CircleGeometry(4.5, 64);
     const floorMat = new THREE.MeshStandardMaterial({
-      color: 0x0b0c10,
+      color: 0x07080b,
       roughness: 0.72,
       metalness: 0.25,
     });
@@ -219,7 +289,7 @@ export const FitnessTwin3D: React.FC<FitnessTwin3DProps> = ({
 
     const plinthTopGeo = new THREE.CylinderGeometry(0.95, 1.04, 0.05, 48);
     const plinthMat = new THREE.MeshStandardMaterial({
-      color: 0x151722,
+      color: 0x12151e,
       map: gridTex,
       roughness: 0.35,
       metalness: 0.78,
@@ -231,9 +301,9 @@ export const FitnessTwin3D: React.FC<FitnessTwin3DProps> = ({
 
     const haloRingGeo = new THREE.TorusGeometry(1.01, 0.015, 16, 72);
     const haloRingMat = new THREE.MeshStandardMaterial({
-      color: 0xf43f8e,
-      emissive: 0xe11d74,
-      emissiveIntensity: 1.4,
+      color: 0xd6b98c,
+      emissive: 0xd6b98c,
+      emissiveIntensity: 1.35,
       roughness: 0.2,
       metalness: 0.6,
     });
@@ -335,9 +405,9 @@ export const FitnessTwin3D: React.FC<FitnessTwin3DProps> = ({
     // Biometric Chest Core Accent Node
     const coreBeaconGeo = new THREE.OctahedronGeometry(0.042, 0);
     const coreBeaconMat = new THREE.MeshStandardMaterial({
-      color: 0xf43f8e,
-      emissive: 0xe11d74,
-      emissiveIntensity: 2.0,
+      color: 0x34d399,
+      emissive: 0x10b981,
+      emissiveIntensity: 1.85,
       metalness: 0.4,
       roughness: 0.15,
     });
@@ -345,54 +415,77 @@ export const FitnessTwin3D: React.FC<FitnessTwin3DProps> = ({
     coreBeacon.position.set(0, 0.03, 0.185);
     chestGroup.add(coreBeacon);
 
-    // Arms (Upper + Forearm)
+    // Articulated Shoulder -> Upper Arm -> Elbow -> Forearm Pivots
     const armGeo = new THREE.CapsuleGeometry(0.052, 0.24, 10, 16);
     const forearmGeo = new THREE.CapsuleGeometry(0.042, 0.23, 10, 16);
 
+    const leftShoulderPivot = new THREE.Group();
+    leftShoulderPivot.position.set(-0.29, 0.08, 0);
+    const rightShoulderPivot = new THREE.Group();
+    rightShoulderPivot.position.set(0.29, 0.08, 0);
+    chestGroup.add(leftShoulderPivot, rightShoulderPivot);
+
     const leftUpperArm = new THREE.Mesh(armGeo, highlightUpperMat);
-    leftUpperArm.position.set(-0.31, -0.09, 0.01);
-    leftUpperArm.rotation.z = 0.09;
+    leftUpperArm.position.set(-0.02, -0.17, 0.01);
+    leftUpperArm.rotation.z = 0.08;
     leftUpperArm.castShadow = true;
-    const rightUpperArm = new THREE.Mesh(armGeo, highlightUpperMat);
-    rightUpperArm.position.set(0.31, -0.09, 0.01);
-    rightUpperArm.rotation.z = -0.09;
-    rightUpperArm.castShadow = true;
+    leftShoulderPivot.add(leftUpperArm);
+
+    const leftElbowPivot = new THREE.Group();
+    leftElbowPivot.position.set(-0.035, -0.32, 0.01);
+    leftShoulderPivot.add(leftElbowPivot);
 
     const leftForearm = new THREE.Mesh(forearmGeo, silverJointMat);
-    leftForearm.position.set(-0.34, -0.36, 0.05);
-    leftForearm.rotation.x = -0.18;
+    leftForearm.position.set(-0.015, -0.12, 0.04);
+    leftForearm.rotation.x = -0.22;
     leftForearm.castShadow = true;
-    const rightForearm = new THREE.Mesh(forearmGeo, silverJointMat);
-    rightForearm.position.set(0.34, -0.36, 0.05);
-    rightForearm.rotation.x = -0.18;
-    rightForearm.castShadow = true;
-    chestGroup.add(leftUpperArm, rightUpperArm, leftForearm, rightForearm);
+    leftElbowPivot.add(leftForearm);
 
-    // Neck & Sculpted Head
+    const rightUpperArm = new THREE.Mesh(armGeo, highlightUpperMat);
+    rightUpperArm.position.set(0.02, -0.17, 0.01);
+    rightUpperArm.rotation.z = -0.08;
+    rightUpperArm.castShadow = true;
+    rightShoulderPivot.add(rightUpperArm);
+
+    const rightElbowPivot = new THREE.Group();
+    rightElbowPivot.position.set(0.035, -0.32, 0.01);
+    rightShoulderPivot.add(rightElbowPivot);
+
+    const rightForearm = new THREE.Mesh(forearmGeo, silverJointMat);
+    rightForearm.position.set(0.015, -0.12, 0.04);
+    rightForearm.rotation.x = -0.22;
+    rightForearm.castShadow = true;
+    rightElbowPivot.add(rightForearm);
+
+    // Neck & Sculpted Head Pivot
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0, 0.18, 0);
+    chestGroup.add(headPivot);
+
     const neckGeo = new THREE.CylinderGeometry(0.055, 0.068, 0.1, 18);
     const neck = new THREE.Mesh(neckGeo, silverJointMat);
-    neck.position.set(0, 0.19, 0);
-    chestGroup.add(neck);
+    neck.position.set(0, 0.01, 0);
+    headPivot.add(neck);
 
     const headGeo = new THREE.SphereGeometry(0.112, 24, 20);
     const head = new THREE.Mesh(headGeo, baseArmorMat);
     head.scale.set(0.92, 1.15, 0.98);
-    head.position.set(0, 0.34, 0.01);
+    head.position.set(0, 0.16, 0.01);
     head.castShadow = true;
-    chestGroup.add(head);
+    headPivot.add(head);
 
-    // Visor brow accent
+    // Visor brow accent (emerald studio optic)
     const visorGeo = new THREE.BoxGeometry(0.145, 0.025, 0.05);
     const visorMat = new THREE.MeshStandardMaterial({
-      color: 0xa855f7,
-      emissive: 0xe11d74,
-      emissiveIntensity: 1.5,
+      color: 0x6ee7b7,
+      emissive: 0x10b981,
+      emissiveIntensity: 1.4,
       roughness: 0.1,
       metalness: 0.85,
     });
     const visor = new THREE.Mesh(visorGeo, visorMat);
-    visor.position.set(0, 0.355, 0.098);
-    chestGroup.add(visor);
+    visor.position.set(0, 0.175, 0.098);
+    headPivot.add(visor);
 
     // Smooth camera preset transition controller
     let lastPreset: CameraPresetKey = 'studio';
@@ -402,6 +495,23 @@ export const FitnessTwin3D: React.FC<FitnessTwin3DProps> = ({
       camTransitioning = false;
     };
     controls.addEventListener('start', onControlStart);
+
+    // Tap-to-flex / athletic stance cue on non-drag pointer tap
+    let downX = 0;
+    let downY = 0;
+    const handlePointerDown = (ev: PointerEvent) => {
+      downX = ev.clientX;
+      downY = ev.clientY;
+    };
+    const handlePointerUp = (ev: PointerEvent) => {
+      const dist = Math.hypot(ev.clientX - downX, ev.clientY - downY);
+      if (dist < 6 && !liveParamsRef.current.prefersReducedMotion) {
+        liveParamsRef.current.flexPulseUntil = performance.now() + 1350;
+        setFlexPulseTick(v => v + 1);
+      }
+    };
+    renderer.domElement.addEventListener('pointerdown', handlePointerDown);
+    renderer.domElement.addEventListener('pointerup', handlePointerUp);
 
     // Resize observer
     const handleResize = () => {
@@ -415,7 +525,7 @@ export const FitnessTwin3D: React.FC<FitnessTwin3DProps> = ({
     const ro = new ResizeObserver(handleResize);
     ro.observe(container);
 
-    // Animation & Paced Loop (Software WebGL Safe)
+    // Animation & Paced Loop (Software WebGL & Tab-Visibility Safe)
     const clock = new THREE.Clock();
     let frameId = 0;
     let disposed = false;
@@ -444,11 +554,20 @@ export const FitnessTwin3D: React.FC<FitnessTwin3DProps> = ({
       frameId = window.setTimeout(poll, 5);
     };
 
+    const scheduleNext = () => {
+      if (disposed || document.hidden) return;
+      if (isSoftwareGl) afterDraw(tick);
+      else frameId = requestAnimationFrame(tick);
+    };
+
     const tick = () => {
       if (disposed) return;
+      if (document.hidden) return;
+
       const delta = Math.min(0.1, clock.getDelta());
       const elapsed = clock.getElapsedTime();
       const p = liveParamsRef.current;
+      const animateActive = !p.prefersReducedMotion && p.canAnimate;
 
       // Preset camera transitions
       if (p.cameraPreset !== lastPreset) {
@@ -460,10 +579,15 @@ export const FitnessTwin3D: React.FC<FitnessTwin3DProps> = ({
         else targetCamPos.set(1.85, 1.55, 3.15);
       }
       if (camTransitioning) {
-        camera.position.x = THREE.MathUtils.damp(camera.position.x, targetCamPos.x, 6, delta);
-        camera.position.y = THREE.MathUtils.damp(camera.position.y, targetCamPos.y, 6, delta);
-        camera.position.z = THREE.MathUtils.damp(camera.position.z, targetCamPos.z, 6, delta);
-        if (camera.position.distanceTo(targetCamPos) < 0.03) camTransitioning = false;
+        if (p.prefersReducedMotion) {
+          camera.position.copy(targetCamPos);
+          camTransitioning = false;
+        } else {
+          camera.position.x = THREE.MathUtils.damp(camera.position.x, targetCamPos.x, 6, delta);
+          camera.position.y = THREE.MathUtils.damp(camera.position.y, targetCamPos.y, 6, delta);
+          camera.position.z = THREE.MathUtils.damp(camera.position.z, targetCamPos.z, 6, delta);
+          if (camera.position.distanceTo(targetCamPos) < 0.03) camTransitioning = false;
+        }
       }
 
       // Compute physiological scales from real profile + projected target
@@ -478,41 +602,105 @@ export const FitnessTwin3D: React.FC<FitnessTwin3DProps> = ({
       const targetWaistScale = Math.max(0.82, 1 + bfAdjust - projFactor * goalTrimBoost);
       const targetLowerScale = 1 + (massRatio - 1) * 0.28 + projFactor * (goalMuscleBoost * 0.75);
 
+      const isFlexing = animateActive && performance.now() < p.flexPulseUntil;
+      const flexBoost = isFlexing ? 0.045 : 0;
+
       avatarGroup.scale.y = THREE.MathUtils.damp(avatarGroup.scale.y, heightScale, 6, delta);
-      chestGroup.scale.x = THREE.MathUtils.damp(chestGroup.scale.x, targetUpperScale, 6, delta);
-      chestGroup.scale.z = THREE.MathUtils.damp(chestGroup.scale.z, targetUpperScale * 0.96, 6, delta);
+      chestGroup.scale.x = THREE.MathUtils.damp(chestGroup.scale.x, targetUpperScale + flexBoost, 6, delta);
+      chestGroup.scale.z = THREE.MathUtils.damp(chestGroup.scale.z, targetUpperScale * 0.96 + flexBoost * 0.6, 6, delta);
       coreGroup.scale.x = THREE.MathUtils.damp(coreGroup.scale.x, targetWaistScale, 6, delta);
       coreGroup.scale.z = THREE.MathUtils.damp(coreGroup.scale.z, targetWaistScale, 6, delta);
-      leftThigh.scale.x = THREE.MathUtils.damp(leftThigh.scale.x, targetLowerScale, 6, delta);
+      leftThigh.scale.x = THREE.MathUtils.damp(leftThigh.scale.x, targetLowerScale + flexBoost * 0.5, 6, delta);
       rightThigh.scale.x = leftThigh.scale.x;
 
-      // Subtle living breathing motion
-      chestGroup.position.y = 1.35 + Math.sin(elapsed * 2.1) * 0.007;
-      coreBeacon.rotation.y += delta * 1.4;
+      // Living athletic movement: breathing + subtle torso counter-sway + poised arm flare
+      if (animateActive) {
+        const breath = Math.sin(elapsed * 2.05);
+        const poise = Math.sin(elapsed * 0.95);
+        chestGroup.position.y = 1.35 + breath * 0.0085 + (isFlexing ? 0.01 : 0);
+        chestGroup.rotation.y = poise * 0.042;
+        coreGroup.rotation.y = -poise * 0.022;
+        headPivot.rotation.y = -poise * 0.024;
+        headPivot.rotation.x = breath * 0.016 - (isFlexing ? 0.04 : 0);
 
-      // Focus highlight emissive response
-      const upperTargetEmissive = p.focus === 'upper' ? 0.42 : 0.04;
-      const coreTargetEmissive = p.focus === 'core' ? 0.45 : 0.04;
-      const lowerTargetEmissive = p.focus === 'lower' ? 0.42 : 0.04;
-      highlightUpperMat.emissive.setHex(0xe11d74);
-      highlightCoreMat.emissive.setHex(0xa855f7);
-      highlightLowerMat.emissive.setHex(0x34d399);
+        const targetArmAbduct = isFlexing ? 0.22 : 0.035 + breath * 0.015;
+        const targetElbowFlex = isFlexing ? -0.62 : -0.06 + poise * 0.025;
+        leftShoulderPivot.rotation.z = THREE.MathUtils.damp(leftShoulderPivot.rotation.z, -targetArmAbduct, 7, delta);
+        rightShoulderPivot.rotation.z = THREE.MathUtils.damp(rightShoulderPivot.rotation.z, targetArmAbduct, 7, delta);
+        leftElbowPivot.rotation.x = THREE.MathUtils.damp(leftElbowPivot.rotation.x, targetElbowFlex, 7, delta);
+        rightElbowPivot.rotation.x = THREE.MathUtils.damp(rightElbowPivot.rotation.x, targetElbowFlex, 7, delta);
+        coreBeacon.rotation.y += delta * (isFlexing ? 3.2 : 1.35);
+      } else {
+        chestGroup.position.y = 1.35;
+        chestGroup.rotation.y = 0;
+        coreGroup.rotation.y = 0;
+        headPivot.rotation.y = 0;
+        headPivot.rotation.x = 0;
+        leftShoulderPivot.rotation.z = -0.03;
+        rightShoulderPivot.rotation.z = 0.03;
+        leftElbowPivot.rotation.x = -0.05;
+        rightElbowPivot.rotation.x = -0.05;
+      }
+
+      // Cohesive obsidian-emerald goal & focus muscle illumination
+      const goalWeights = getGoalMuscleHighlights(p.goal);
+      const pulseWave = animateActive ? 0.08 * Math.sin(elapsed * 2.8) : 0;
+      const flexGlow = isFlexing ? 0.24 : 0;
+
+      let upperTargetEmissive = goalWeights.upper + pulseWave + flexGlow;
+      let coreTargetEmissive = goalWeights.core + pulseWave * 0.8 + flexGlow;
+      let lowerTargetEmissive = goalWeights.lower + pulseWave * 0.8 + flexGlow;
+
+      if (p.focus === 'upper') {
+        upperTargetEmissive = 0.58 + pulseWave + flexGlow;
+        coreTargetEmissive = 0.08;
+        lowerTargetEmissive = 0.08;
+        highlightUpperMat.emissive.setHex(0x34d399);
+        highlightCoreMat.emissive.setHex(0xd6b98c);
+        highlightLowerMat.emissive.setHex(0xd6b98c);
+      } else if (p.focus === 'core') {
+        upperTargetEmissive = 0.08;
+        coreTargetEmissive = 0.58 + pulseWave + flexGlow;
+        lowerTargetEmissive = 0.08;
+        highlightUpperMat.emissive.setHex(0xd6b98c);
+        highlightCoreMat.emissive.setHex(0x34d399);
+        highlightLowerMat.emissive.setHex(0xd6b98c);
+      } else if (p.focus === 'lower') {
+        upperTargetEmissive = 0.08;
+        coreTargetEmissive = 0.08;
+        lowerTargetEmissive = 0.58 + pulseWave + flexGlow;
+        highlightUpperMat.emissive.setHex(0xd6b98c);
+        highlightCoreMat.emissive.setHex(0xd6b98c);
+        highlightLowerMat.emissive.setHex(0x34d399);
+      } else {
+        highlightUpperMat.emissive.setHex(0x10b981);
+        highlightCoreMat.emissive.setHex(0x34d399);
+        highlightLowerMat.emissive.setHex(0x10b981);
+      }
+
       highlightUpperMat.emissiveIntensity = THREE.MathUtils.damp(highlightUpperMat.emissiveIntensity, upperTargetEmissive, 8, delta);
       highlightCoreMat.emissiveIntensity = THREE.MathUtils.damp(highlightCoreMat.emissiveIntensity, coreTargetEmissive, 8, delta);
       highlightLowerMat.emissiveIntensity = THREE.MathUtils.damp(highlightLowerMat.emissiveIntensity, lowerTargetEmissive, 8, delta);
 
-      // Recovery aura plinth ring glow
+      // Recovery aura plinth ring glow (emerald >= 65, champagne < 65)
       const rec = p.recoveryScore ?? 72;
-      const ringColor = rec >= 75 ? 0x34d399 : rec >= 50 ? 0xf43f8e : 0xa855f7;
+      const ringColor = rec >= 65 ? 0x34d399 : 0xd6b98c;
       haloRingMat.emissive.setHex(ringColor);
       haloRingMat.color.setHex(ringColor);
+      haloRingMat.emissiveIntensity = isFlexing ? 1.95 : 1.3 + (animateActive ? Math.sin(elapsed * 2.1) * 0.18 : 0);
 
       controls.update();
       renderer.render(scene, camera);
-
-      if (isSoftwareGl) afterDraw(tick);
-      else frameId = requestAnimationFrame(tick);
+      scheduleNext();
     };
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden && !disposed) {
+        clock.getDelta();
+        scheduleNext();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     if (!isSoftwareGl) {
       renderer.compile(scene, camera);
@@ -523,6 +711,9 @@ export const FitnessTwin3D: React.FC<FitnessTwin3DProps> = ({
       disposed = true;
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
+      renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       ro.disconnect();
       controls.removeEventListener('start', onControlStart);
       controls.dispose();
@@ -545,23 +736,60 @@ export const FitnessTwin3D: React.FC<FitnessTwin3DProps> = ({
   }, []);
 
   const focusMeta = FOCUS_LABELS[focus];
+  const goalMeta = getGoalMuscleHighlights(goal);
 
   return (
-    <div className="relative h-[470px] w-full overflow-hidden rounded-3xl border border-white/[0.1] bg-[#09090B] sm:h-[520px]">
+    <div className="phoenix-surface relative h-[470px] w-full overflow-hidden rounded-3xl sm:h-[520px]">
       {/* Dedicated WebGL Mount Container — unobstructed center */}
       <div ref={mountRef} className="h-full w-full cursor-grab active:cursor-grabbing" />
 
+      {webglUnavailable && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#07080B] px-6 pb-24 text-center">
+          <p className="text-xs font-bold uppercase tracking-wider text-[#D6B98C]">
+            3D Biometric Twin Preview Unavailable
+          </p>
+          <p className="mt-1.5 max-w-md text-xs text-[#94A3B8]">
+            WebGL rendering is unavailable in this browser session. Your live biometric measurements remain active below.
+          </p>
+          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div className="rounded-xl border border-white/10 bg-[#0D0F14] px-3 py-2">
+              <div className="text-[10px] uppercase text-[#94A3B8]">Height</div>
+              <div className="font-mono-tabular text-sm font-bold text-white">{heightCm} cm</div>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-[#0D0F14] px-3 py-2">
+              <div className="text-[10px] uppercase text-[#94A3B8]">Weight</div>
+              <div className="font-mono-tabular text-sm font-bold text-white">{weightKg} kg</div>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-[#0D0F14] px-3 py-2">
+              <div className="text-[10px] uppercase text-[#94A3B8]">Recovery</div>
+              <div className="font-mono-tabular text-sm font-bold text-white">
+                {recoveryScore !== null ? `${recoveryScore}%` : '—'}
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-[#0D0F14] px-3 py-2">
+              <div className="text-[10px] uppercase text-[#94A3B8]">Workouts</div>
+              <div className="font-mono-tabular text-sm font-bold text-white">{workoutsCompleted}</div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Minimal Top-Left Biometric Readout (solid rgba, zero backdrop-blur over WebGL) */}
-      <div className="pointer-events-none absolute left-4 top-4 rounded-xl border border-white/10 bg-[#0E0F13]/90 px-3.5 py-2.5">
-        <p className="text-[11px] font-semibold text-[#F43F8E]">
+      <div className="pointer-events-none absolute left-4 top-4 rounded-xl border border-[#34D399]/25 bg-[#0D0F14]/92 px-3.5 py-2.5">
+        <p className="text-[11px] font-semibold text-[#6EE7B7]">
           Interactive 3D Twin · {mode === 'current' ? 'Current State' : 'Goal Projection'}
         </p>
-        <p className="font-mono-tabular mt-0.5 text-xs text-[#FAF8F5]">
+        <p className="font-mono-tabular mt-0.5 text-xs text-[#F8FAFC]">
           {heightCm} cm · {weightKg} kg {bodyFatPct ? `· ${bodyFatPct}% BF` : ''}
         </p>
-        <p className="mt-0.5 text-[11px] text-[#9CA3AF]">
-          {focusMeta.title} — Drag to orbit · Scroll to zoom
+        <p className="mt-0.5 text-[11px] text-[#94A3B8]">
+          {focus === 'all' ? goalMeta.summary : focusMeta.title} · Tap twin to flex
         </p>
+        {flexPulseTick > 0 && (
+          <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#34D399]">
+            Kinetic Stance Engaged
+          </p>
+        )}
       </div>
 
       {/* Collapsible Bottom Control Dock (Zero Viewport Occlusion) */}
@@ -569,32 +797,34 @@ export const FitnessTwin3D: React.FC<FitnessTwin3DProps> = ({
         <button
           type="button"
           onClick={() => setDockCollapsed(v => !v)}
-          className="mb-1.5 inline-flex min-h-[30px] items-center gap-1.5 rounded-full border border-white/15 bg-[#121318]/95 px-3.5 text-[11px] font-semibold text-[#D1D5DB] hover:text-white"
+          className="mb-1.5 inline-flex min-h-[30px] items-center gap-1.5 rounded-full border border-white/15 bg-[#0D0F14]/95 px-3.5 text-[11px] font-semibold text-[#CBD5E1] hover:text-white"
         >
           {dockCollapsed ? (
             <>
-              <ChevronUp className="h-3.5 w-3.5 text-[#F43F8E]" />
+              <ChevronUp className="h-3.5 w-3.5 text-[#D6B98C]" />
               <span>Show Twin Controls</span>
             </>
           ) : (
             <>
-              <ChevronDown className="h-3.5 w-3.5 text-[#F43F8E]" />
+              <ChevronDown className="h-3.5 w-3.5 text-[#D6B98C]" />
               <span>Hide Controls</span>
             </>
           )}
         </button>
 
         {!dockCollapsed && (
-          <div className="w-full space-y-2 rounded-2xl border border-white/12 bg-[#0E0F13]/95 p-3 shadow-2xl">
+          <div className="w-full space-y-2 rounded-2xl border border-white/12 bg-[#0D0F14]/95 p-3 shadow-2xl">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex rounded-xl border border-white/10 bg-[#09090B] p-0.5">
+              <div className="flex rounded-xl border border-white/10 bg-[#07080B] p-0.5">
                 {(['current', 'projected'] as const).map(m => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => setMode(m)}
-                    className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold capitalize whitespace-nowrap transition ${
-                      mode === m ? 'bg-[#E11D74] text-white' : 'text-[#9CA3AF] hover:text-white'
+                    className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-3 text-xs font-bold capitalize whitespace-nowrap transition ${
+                      mode === m
+                        ? 'bg-gradient-to-r from-[#D6B98C] to-[#C2A06C] text-[#07080B]'
+                        : 'text-[#94A3B8] hover:text-white'
                     }`}
                   >
                     {m === 'projected' && <Sparkles className="h-3 w-3" />}
@@ -618,8 +848,8 @@ export const FitnessTwin3D: React.FC<FitnessTwin3DProps> = ({
                     onClick={() => setCameraPreset(cam.key)}
                     className={`min-h-[34px] rounded-lg border px-2.5 text-[11px] font-semibold whitespace-nowrap transition ${
                       cameraPreset === cam.key
-                        ? 'border-[#A855F7] bg-[#A855F7]/20 text-white'
-                        : 'border-white/10 bg-[#121318] text-[#9CA3AF] hover:text-white'
+                        ? 'border-[#34D399] bg-[#10B981]/20 text-white'
+                        : 'border-white/10 bg-[#12151E] text-[#94A3B8] hover:text-white'
                     }`}
                   >
                     {cam.label}
@@ -632,7 +862,7 @@ export const FitnessTwin3D: React.FC<FitnessTwin3DProps> = ({
                     setCameraPreset('studio');
                   }}
                   aria-label="Reset camera view"
-                  className="flex min-h-[34px] min-w-[34px] items-center justify-center rounded-lg border border-white/10 bg-[#121318] text-[#9CA3AF] hover:text-white"
+                  className="flex min-h-[34px] min-w-[34px] items-center justify-center rounded-lg border border-white/10 bg-[#12151E] text-[#94A3B8] hover:text-white"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                 </button>
@@ -656,14 +886,14 @@ export const FitnessTwin3D: React.FC<FitnessTwin3DProps> = ({
                     className={`min-h-[32px] rounded-lg px-2.5 text-[11px] font-semibold whitespace-nowrap transition ${
                       focus === z.key
                         ? 'bg-white/15 text-white'
-                        : 'bg-white/[0.04] text-[#9CA3AF] hover:text-white'
+                        : 'bg-white/[0.04] text-[#94A3B8] hover:text-white'
                     }`}
                   >
                     {z.label}
                   </button>
                 ))}
               </div>
-              <span className="text-[11px] text-[#9CA3AF]">{focusMeta.detail}</span>
+              <span className="text-[11px] text-[#94A3B8]">{focusMeta.detail}</span>
             </div>
           </div>
         )}

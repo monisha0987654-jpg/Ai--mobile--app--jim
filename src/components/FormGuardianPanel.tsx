@@ -10,6 +10,7 @@ import {
   Upload,
 } from 'lucide-react';
 import type { FormAnalysisRecord } from '@/lib/storage';
+import { authenticatedFetch } from '@/lib/firebase';
 import { DepthRing3D } from '@/components/Phoenix3D';
 
 interface FormGuardianPanelProps {
@@ -159,7 +160,7 @@ export const FormGuardianPanel: React.FC<FormGuardianPanelProps> = ({
     setAnalyzing(true);
     setAnalysisError(null);
     try {
-      const res = await fetch('/api/intelligence/form-analyze', {
+      const res = await authenticatedFetch('/api/intelligence/form-analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -240,17 +241,17 @@ export const FormGuardianPanel: React.FC<FormGuardianPanelProps> = ({
         <div className="phoenix-surface space-y-4 rounded-3xl p-5 sm:p-6 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold text-[#F43F8E]">
+              <p className="text-xs font-semibold text-[#D6B98C]">
                 Live Camera + Gemini Posture Check
               </p>
-              <h2 className="mt-0.5 text-xl font-bold text-[#FAF8F5]">AI Form Guardian</h2>
+              <h2 className="mt-0.5 text-xl font-bold text-[#F8FAFC]">AI Form Guardian</h2>
             </div>
 
             <select
               value={selectedExercise}
               onChange={e => setSelectedExercise(e.target.value)}
               aria-label="Target exercise for posture check"
-              className="min-h-[40px] rounded-xl border border-white/10 bg-[#09090B] px-3 text-xs font-semibold text-[#FAF8F5] outline-none focus:border-[#E11D74]"
+              className="min-h-[40px] rounded-xl border border-white/10 bg-[#07080B] px-3 text-xs font-semibold text-[#F8FAFC] outline-none focus:border-[#D6B98C]"
             >
               {TARGET_MOVEMENTS.map(m => (
                 <option key={m} value={m}>
@@ -260,7 +261,7 @@ export const FormGuardianPanel: React.FC<FormGuardianPanelProps> = ({
             </select>
           </div>
 
-          <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-[#09090B]">
+          <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-[#07080B]">
             <video
               ref={videoRef}
               playsInline
@@ -272,33 +273,34 @@ export const FormGuardianPanel: React.FC<FormGuardianPanelProps> = ({
               <img
                 src={previewDataUrl}
                 alt="Uploaded exercise posture frame"
+                referrerPolicy="no-referrer"
                 className="h-full w-full object-contain"
               />
             )}
 
             {!cameraActive && !previewDataUrl && (
               <div className="max-w-sm space-y-2 p-6 text-center">
-                <Camera className="mx-auto h-8 w-8 text-[#F43F8E]" />
-                <p className="text-sm font-semibold text-[#FAF8F5]">
+                <Camera className="mx-auto h-8 w-8 text-[#D6B98C]" />
+                <p className="text-sm font-semibold text-[#F8FAFC]">
                   Enable Camera or Upload Posture Photo
                 </p>
-                <p className="text-xs leading-relaxed text-[#9CA3AF]">
+                <p className="text-xs leading-relaxed text-[#94A3B8]">
                   Uses real device camera frames + Gemini multimodal vision to inspect joint alignment, torso angle, and safety cues.
                 </p>
               </div>
             )}
 
             {cameraActive && (
-              <div className="font-mono-tabular absolute left-3 top-3 flex items-center gap-3 rounded-xl border border-white/15 bg-[#09090B]/85 px-3 py-1.5 text-xs text-white">
-                <span className="font-semibold text-[#F43F8E]">Motion Reps: {repCount}</span>
-                <span className="text-[#9CA3AF]">Cadence {motionPct}%</span>
+              <div className="font-mono-tabular absolute left-3 top-3 flex items-center gap-3 rounded-xl border border-white/15 bg-[#07080B]/85 px-3 py-1.5 text-xs text-white">
+                <span className="font-semibold text-[#EAD7B7]">Motion Reps: {repCount}</span>
+                <span className="text-[#94A3B8]">Cadence {motionPct}%</span>
               </div>
             )}
           </div>
 
           {cameraError && (
-            <div className="flex items-start gap-2 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-4 py-3 text-xs text-[#FDE68A]">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#F59E0B]" />
+            <div className="flex items-start gap-2 rounded-xl border border-[#FBBF24]/40 bg-[#FBBF24]/10 px-4 py-3 text-xs text-[#FDE68A]">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#FBBF24]" />
               <span>{cameraError}</span>
             </div>
           )}
@@ -308,7 +310,7 @@ export const FormGuardianPanel: React.FC<FormGuardianPanelProps> = ({
               <button
                 type="button"
                 onClick={startCamera}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#E11D74] to-[#BE185D] px-5 py-2 text-xs font-semibold text-white whitespace-nowrap shadow-lg shadow-[#E11D74]/25"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#10B981] to-[#059669] px-5 py-2 text-xs font-bold text-[#050608] whitespace-nowrap shadow-lg shadow-black/40 transition hover:brightness-110"
               >
                 <Camera className="h-4 w-4" />
                 <span>Start Live Camera</span>
@@ -319,7 +321,7 @@ export const FormGuardianPanel: React.FC<FormGuardianPanelProps> = ({
                   type="button"
                   disabled={analyzing}
                   onClick={captureCameraFrame}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#E11D74] to-[#BE185D] px-5 py-2 text-xs font-semibold text-white whitespace-nowrap disabled:opacity-50"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#10B981] to-[#059669] px-5 py-2 text-xs font-bold text-[#050608] whitespace-nowrap transition hover:brightness-110 disabled:opacity-50"
                 >
                   <Sparkles className="h-4 w-4" />
                   <span>{analyzing ? 'Analyzing Frame...' : 'Analyze Posture Snapshot'}</span>
@@ -327,7 +329,7 @@ export const FormGuardianPanel: React.FC<FormGuardianPanelProps> = ({
                 <button
                   type="button"
                   onClick={stopCamera}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 bg-[#121318] px-4 py-2 text-xs font-semibold text-[#D1D5DB] hover:text-white"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 bg-[#0D0F14] px-4 py-2 text-xs font-semibold text-[#CBD5E1] hover:text-white"
                 >
                   <CameraOff className="h-4 w-4" />
                   <span>Stop Camera</span>
@@ -335,8 +337,8 @@ export const FormGuardianPanel: React.FC<FormGuardianPanelProps> = ({
               </>
             )}
 
-            <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-white/15 bg-[#121318] px-4 py-2 text-xs font-semibold text-[#FAF8F5] hover:border-[#E11D74]/50">
-              <Upload className="h-4 w-4 text-[#F43F8E]" />
+            <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-white/15 bg-[#0D0F14] px-4 py-2 text-xs font-semibold text-[#F8FAFC] hover:border-[#D6B98C]/50">
+              <Upload className="h-4 w-4 text-[#D6B98C]" />
               <span>Upload Posture Photo</span>
               <input
                 type="file"
@@ -347,8 +349,8 @@ export const FormGuardianPanel: React.FC<FormGuardianPanelProps> = ({
             </label>
           </div>
 
-          <div className="flex items-start gap-2 rounded-xl border border-white/[0.08] bg-[#09090B]/70 px-3.5 py-2.5 text-[11px] text-[#9CA3AF]">
-            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#A855F7]" />
+          <div className="flex items-start gap-2 rounded-xl border border-white/[0.08] bg-[#07080B]/70 px-3.5 py-2.5 text-[11px] text-[#94A3B8]">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#D6B98C]" />
             <span>
               <strong>Capability Scope:</strong> Motion Rep Counter tracks real optical luminance cycles locally; posture critique analyzes snapshots via server-side <span className="font-mono-tabular">gemini-4-hydrogen</span>. Continuous 30fps skeletal joint-angle vectors require adding a client pose-estimation runtime (e.g. MediaPipe Pose / MoveNet).
             </span>
@@ -360,8 +362,8 @@ export const FormGuardianPanel: React.FC<FormGuardianPanelProps> = ({
           <div className="phoenix-surface rounded-3xl p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs font-semibold text-[#F43F8E]">Biomechanical Feedback</p>
-                <h3 className="mt-0.5 text-lg font-bold text-[#FAF8F5]">
+                <p className="text-xs font-semibold text-[#D6B98C]">Biomechanical Feedback</p>
+                <h3 className="mt-0.5 text-lg font-bold text-[#F8FAFC]">
                   {aiResult ? aiResult.detectedExercise : 'Awaiting Frame Inspection'}
                 </h3>
               </div>
@@ -372,7 +374,7 @@ export const FormGuardianPanel: React.FC<FormGuardianPanelProps> = ({
                   strokeWidth={6}
                   valueText={`${aiResult.postureScore}`}
                   label="Form"
-                  accent={aiResult.postureScore >= 75 ? 'emerald' : 'magenta'}
+                  accent={aiResult.postureScore >= 75 ? 'emerald' : 'champagne'}
                 />
               )}
             </div>
@@ -387,8 +389,8 @@ export const FormGuardianPanel: React.FC<FormGuardianPanelProps> = ({
             {aiResult ? (
               <div className="mt-4 space-y-3 text-xs">
                 <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">
-                  <span className="text-[#9CA3AF]">Status</span>
-                  <span className="font-semibold text-[#FAF8F5]">{aiResult.readinessStatus}</span>
+                  <span className="text-[#94A3B8]">Status</span>
+                  <span className="font-semibold text-[#F8FAFC]">{aiResult.readinessStatus}</span>
                 </div>
 
                 {!aiResult.personDetected && (
@@ -400,7 +402,7 @@ export const FormGuardianPanel: React.FC<FormGuardianPanelProps> = ({
                 {aiResult.jointAlignmentCues.length > 0 && (
                   <div>
                     <p className="font-semibold text-[#34D399]">Alignment Cues</p>
-                    <ul className="mt-1 space-y-1 text-[#D1D5DB]">
+                    <ul className="mt-1 space-y-1 text-[#CBD5E1]">
                       {aiResult.jointAlignmentCues.map((cue, idx) => (
                         <li key={idx} className="flex items-start gap-2">
                           <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#34D399]" />
@@ -413,8 +415,8 @@ export const FormGuardianPanel: React.FC<FormGuardianPanelProps> = ({
 
                 {aiResult.safetyWarnings.length > 0 && (
                   <div>
-                    <p className="font-semibold text-[#F43F8E]">Safety Checkpoints</p>
-                    <ul className="mt-1 space-y-1 text-[#9CA3AF]">
+                    <p className="font-semibold text-[#EAD7B7]">Safety Checkpoints</p>
+                    <ul className="mt-1 space-y-1 text-[#94A3B8]">
                       {aiResult.safetyWarnings.map((warn, idx) => (
                         <li key={idx}>• {warn}</li>
                       ))}
@@ -423,8 +425,8 @@ export const FormGuardianPanel: React.FC<FormGuardianPanelProps> = ({
                 )}
               </div>
             ) : (
-              <div className="mt-4 flex items-center gap-3 rounded-xl border border-white/[0.06] bg-[#09090B]/70 p-4 text-xs text-[#9CA3AF]">
-                <Activity className="h-5 w-5 shrink-0 text-[#F43F8E]" />
+              <div className="mt-4 flex items-center gap-3 rounded-xl border border-white/[0.06] bg-[#07080B]/70 p-4 text-xs text-[#94A3B8]">
+                <Activity className="h-5 w-5 shrink-0 text-[#D6B98C]" />
                 <span>
                   Start your camera and press Analyze Posture Snapshot, or upload a photo of your lift to get Gemini form notes.
                 </span>
@@ -433,27 +435,27 @@ export const FormGuardianPanel: React.FC<FormGuardianPanelProps> = ({
           </div>
 
           <div className="phoenix-surface rounded-3xl p-6">
-            <h3 className="text-sm font-bold text-[#FAF8F5]">Saved Posture Reviews</h3>
+            <h3 className="text-sm font-bold text-[#F8FAFC]">Saved Posture Reviews</h3>
             {history.length > 0 ? (
               <div className="mt-3 divide-y divide-white/[0.06]">
                 {history.slice(0, 4).map(item => (
                   <div key={item.id} className="flex items-center justify-between py-2.5 text-xs">
                     <div className="min-w-0 pr-2">
-                      <div className="truncate font-semibold text-[#FAF8F5]">
+                      <div className="truncate font-semibold text-[#F8FAFC]">
                         {item.exerciseName}
                       </div>
-                      <div className="font-mono-tabular text-[11px] text-[#6B7280]">
+                      <div className="font-mono-tabular text-[11px] text-[#64748B]">
                         {new Date(item.createdAt).toLocaleDateString()} · {item.repCount} motion reps
                       </div>
                     </div>
-                    <span className="font-mono-tabular shrink-0 font-bold text-[#F43F8E]">
+                    <span className="font-mono-tabular shrink-0 font-bold text-[#EAD7B7]">
                       {item.postureScore}/100
                     </span>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="mt-2 text-xs text-[#9CA3AF]">
+              <p className="mt-2 text-xs text-[#94A3B8]">
                 No posture checks recorded yet. Verified sessions will appear here.
               </p>
             )}

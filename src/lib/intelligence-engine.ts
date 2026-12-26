@@ -8,8 +8,12 @@ import type {
   WorkoutLog,
 } from '@/types/database';
 import { FOODS, type Food, type MealSlot } from '@/lib/food-catalog';
+import { build30DayRestingHrSeries, type WearableMetric } from '@/lib/health-connect';
 import { completedMacros, isFoodAllowed } from '@/lib/nutrition-data';
+import { evaluateSafetyScreening, normalizeSafetyScreening } from '@/lib/safety-screening';
+import { validateAndRemediateWorkoutPlan } from '@/lib/validation-engine';
 import { computeRecoveryScore, getAdaptiveDifficulty, scoreWorkoutForProfile } from '@/lib/workout-utils';
+import type { SafetyScreeningProfile } from '@/types/safety';
 
 /* -------------------------------------------------------------------------- */
 /* 1. AI GOAL PREDICTOR                                                       */
@@ -21,6 +25,8 @@ export interface GoalPredictionResult {
   remainingKg: number;
   weeklyRateKg: number;
   estimatedWeeks: number;
+  estimatedWeeksMin: number;
+  estimatedWeeksMax: number;
   projectedDateLabel: string;
   confidenceLabel: string;
   rationale: string;
@@ -34,23 +40,27 @@ export function computeGoalPrediction(
   nutritionLog: NutritionLog,
   simulatedWorkoutsPerWeek: number,
   simulatedAdherencePct: number,
+  safetyScreening: SafetyScreeningProfile | null = null,
 ): GoalPredictionResult {
   const currentWeight =
     progressEntries[progressEntries.length - 1]?.weight_kg ?? profile.weight_kg ?? 76;
 
-  // Target weight heuristic aligned cleanly with user goal
+  const screening = normalizeSafetyScreening(safetyScreening, profile.food_preferences ?? []);
+  const safetyEval = evaluateSafetyScreening(screening, profile);
+
   const defaultDelta =
-    profile.goal === 'fat_loss'
+    safetyEval.blocksCalorieDeficit
+      ? 0
+      : profile.goal === 'fat_loss'
       ? -4.5
-      : profile.goal === 'muscle_gain'
-      ? 3.5
+      : profile.goal === 'muscle_gain' || profile.goal === 'glute_leg_development'
+      ? 3.0
       : profile.goal === 'body_recomposition'
       ? -1.5
       : 0;
   const targetWeight = Math.round((currentWeight + defaultDelta) * 10) / 10;
   const remainingKg = Math.round(Math.abs(targetWeight - currentWeight) * 10) / 10;
 
-  // Historical slope when >=2 distinct weigh-ins exist
   const validWeights = progressEntries.filter(p => typeof p.weight_kg === 'number' && p.weight_kg !== null);
   let historicalWeeklyKg = 0;
   let hasHistoricalTrend = false;
@@ -71,27 +81,30 @@ export function computeGoalPrediction(
   const adherenceFactor = Math.max(0.4, Math.min(1.0, simulatedAdherencePct / 100));
   const trainingFactor = Math.max(0.5, Math.min(1.3, simulatedWorkoutsPerWeek / 4));
 
-  // Caloric surplus / deficit expectation (kcal / 7700)
-  const expectedDailyEnergyDelta =
-    profile.goal === 'fat_loss'
-      ? -450 * adherenceFactor * trainingFactor
-      : profile.goal === 'muscle_gain'
-      ? 280 * adherenceFactor * trainingFactor
-      : profile.goal === 'body_recomposition'
-      ? -160 * adherenceFactor * trainingFactor
-      : 0;
+  const expectedDailyEnergyDelta = safetyEval.blocksCalorieDeficit
+    ? 0
+    : profile.goal === 'fat_loss'
+    ? -450 * adherenceFactor * trainingFactor
+    : profile.goal === 'muscle_gain' || profile.goal === 'glute_leg_development'
+    ? 260 * adherenceFactor * trainingFactor
+    : profile.goal === 'body_recomposition'
+    ? -160 * adherenceFactor * trainingFactor
+    : 0;
 
   let weeklyRateKg = Math.abs((expectedDailyEnergyDelta * 7) / 7700);
-  if (hasHistoricalTrend && Math.abs(historicalWeeklyKg) > 0.08 && Math.abs(historicalWeeklyKg) < 1.2) {
-    // Blend 35% observed trend with 65% simulation target
+  if (!safetyEval.blocksCalorieDeficit && hasHistoricalTrend && Math.abs(historicalWeeklyKg) > 0.08 && Math.abs(historicalWeeklyKg) < 1.2) {
     weeklyRateKg = Math.max(0.18, weeklyRateKg * 0.65 + Math.abs(historicalWeeklyKg) * 0.35);
   }
-  weeklyRateKg = Math.round(Math.min(0.85, Math.max(0.15, weeklyRateKg)) * 100) / 100;
+  weeklyRateKg = safetyEval.blocksCalorieDeficit
+    ? 0
+    : Math.round(Math.min(0.85, Math.max(0.15, weeklyRateKg)) * 100) / 100;
 
   const estimatedWeeks =
-    remainingKg <= 0.1
+    safetyEval.blocksCalorieDeficit || remainingKg <= 0.1
       ? 4
-      : Math.max(2, Math.min(52, Math.ceil(remainingKg / Math.max(0.15, weeklyRateKg))));
+      : Math.max(4, Math.min(52, Math.ceil(remainingKg / Math.max(0.15, weeklyRateKg))));
+  const estimatedWeeksMin = Math.max(3, Math.round(estimatedWeeks * 0.8));
+  const estimatedWeeksMax = Math.min(60, Math.max(estimatedWeeksMin + 2, Math.round(estimatedWeeks * 1.28)));
 
   const targetDate = new Date();
   targetDate.setDate(targetDate.getDate() + estimatedWeeks * 7);
@@ -107,19 +120,23 @@ export function computeGoalPrediction(
       ? Math.round((loggedCompleted.protein_g / nutritionLog.protein_target_g) * 100)
       : 0;
 
-  const confidenceLabel =
-    validWeights.length >= 3 && workoutLogs.length >= 3
-      ? 'High Confidence (Multi-metric)'
-      : validWeights.length >= 2
-      ? 'Moderate Confidence'
-      : 'Baseline Projection';
+  const confidenceLabel = safetyEval.blocksCalorieDeficit
+    ? 'Clinical Supervision Paused'
+    : validWeights.length >= 3 && workoutLogs.length >= 3
+    ? 'High Confidence Range (±20%)'
+    : validWeights.length >= 2
+    ? 'Moderate Confidence Range (±25%)'
+    : 'Baseline Uncertainty Range';
 
-  const rationale =
-    profile.goal === 'fat_loss'
-      ? `At ${simulatedWorkoutsPerWeek} sessions/wk and ${simulatedAdherencePct}% calorie consistency (${proteinRatio}% protein logged today), safe fat loss tracks near ${weeklyRateKg} kg/wk.`
-      : profile.goal === 'muscle_gain'
-      ? `Combining ${simulatedWorkoutsPerWeek} hypertrophy sessions/wk with lean surplus compliance tracks near +${weeklyRateKg} kg/wk lean gain.`
-      : `Maintaining ${simulatedWorkoutsPerWeek} training days/wk steadily upgrades body composition & cardiovascular endurance.`;
+  const rationale = safetyEval.blocksCalorieDeficit
+    ? 'Weight-loss calorie deficits are paused while clinical screening flags require medical or registered dietitian clearance.'
+    : profile.goal === 'fat_loss'
+    ? `At ${simulatedWorkoutsPerWeek} sessions/wk and ${simulatedAdherencePct}% consistency (${proteinRatio}% protein logged today), typical safe pace is ${weeklyRateKg} kg/wk (${estimatedWeeksMin}–${estimatedWeeksMax} wks uncertainty range).`
+    : profile.goal === 'muscle_gain' || profile.goal === 'glute_leg_development'
+    ? `Combining ${simulatedWorkoutsPerWeek} hypertrophy sessions/wk with controlled lean intake tracks near +${weeklyRateKg} kg/wk (${estimatedWeeksMin}–${estimatedWeeksMax} wks range).`
+    : profile.goal === 'healthy_ageing'
+    ? `Focused on bone density, balance, strength retention, and joint mobility across ${simulatedWorkoutsPerWeek} low-impact sessions/wk.`
+    : `Maintaining ${simulatedWorkoutsPerWeek} sessions/wk steadily improves work capacity and body composition (${estimatedWeeksMin}–${estimatedWeeksMax} wk adaptation horizon).`;
 
   return {
     currentWeightKg: Math.round(currentWeight * 10) / 10,
@@ -127,6 +144,8 @@ export function computeGoalPrediction(
     remainingKg,
     weeklyRateKg,
     estimatedWeeks,
+    estimatedWeeksMin,
+    estimatedWeeksMax,
     projectedDateLabel,
     confidenceLabel,
     rationale,
@@ -153,6 +172,7 @@ export function buildRecoveryIntelligence(
   profile: Profile,
   latestRecovery: RecoveryCheckin | null,
   workoutLogs: WorkoutLog[],
+  wearableMetrics: WearableMetric[] = [],
 ): RecoveryIntelligenceReport {
   const baseScore = latestRecovery ? latestRecovery.recovery_score || computeRecoveryScore(latestRecovery) : 72;
   const cutoff = Date.now() - 7 * 86400000;
@@ -160,10 +180,20 @@ export function buildRecoveryIntelligence(
   const acuteStrainMinutes7d = recent7d.reduce((acc, l) => acc + (l.duration_min ?? 30), 0);
   const lastFeedback = workoutLogs[0]?.difficulty_feedback ?? null;
 
+  const hrSeries = build30DayRestingHrSeries(wearableMetrics);
+  const rhrDelta =
+    hrSeries.latestRestingHr !== null &&
+    hrSeries.averageRestingHr !== null &&
+    hrSeries.syncedHrDays >= 3
+      ? Math.round((hrSeries.latestRestingHr - hrSeries.averageRestingHr) * 10) / 10
+      : null;
+
   let adjusted = baseScore;
   if (lastFeedback === 'very_hard') adjusted -= 8;
   else if (lastFeedback === 'hard') adjusted -= 3;
   if (profile.sleep_duration === '<6' || profile.sleep_duration === '5-6') adjusted -= 6;
+  if (rhrDelta !== null && rhrDelta >= 6) adjusted -= 12;
+  else if (rhrDelta !== null && rhrDelta >= 3.5) adjusted -= 6;
   const overallScore = Math.max(15, Math.min(100, adjusted));
 
   const cnsStatus: 'Peak' | 'Balanced' | 'Fatigued' =
@@ -179,12 +209,19 @@ export function buildRecoveryIntelligence(
       ? 'Amber Light · Controlled Technical Volume'
       : 'Red Zone · Parasympathetic Deload & Mobility';
 
+  const rhrNote =
+    rhrDelta !== null && rhrDelta >= 3.5
+      ? ` Synced resting HR (${hrSeries.latestRestingHr} bpm, +${rhrDelta} vs 30d avg) signals added systemic strain.`
+      : hrSeries.latestRestingHr !== null
+      ? ` Synced resting HR sits cleanly at ${hrSeries.latestRestingHr} bpm.`
+      : '';
+
   const prescriptionSummary =
-    cnsStatus === 'Peak'
+    (cnsStatus === 'Peak'
       ? 'Sleep and soreness metrics confirm strong autonomic recovery. Ideal day for compound top sets.'
       : cnsStatus === 'Balanced'
       ? 'Moderate nervous system load detected. Hold RPE around 7.5–8 and prioritize controlled eccentric reps.'
-      : 'Elevated fatigue or soreness signals. Drop working sets by ~25% and insert thoracic + hip decompression.';
+      : 'Elevated fatigue or soreness signals. Drop working sets by ~25% and insert thoracic + hip decompression.') + rhrNote;
 
   const protocolSteps =
     cnsStatus === 'Peak'
@@ -242,8 +279,10 @@ export function computeAdaptiveEngine(
   workoutLogs: WorkoutLog[],
   latestRecovery: RecoveryCheckin | null,
   memories: CoachMemory[],
+  safetyScreening: SafetyScreeningProfile | null = null,
+  wearableMetrics: WearableMetric[] = [],
 ): AdaptivePlanAdjustment {
-  const recoveryReport = buildRecoveryIntelligence(profile, latestRecovery, workoutLogs);
+  const recoveryReport = buildRecoveryIntelligence(profile, latestRecovery, workoutLogs, wearableMetrics);
   const lastFeedback = workoutLogs[0]?.difficulty_feedback ?? 'good';
   const lastCompletion = workoutLogs[0]?.completion_pct ?? 100;
   const disliked =
@@ -265,14 +304,14 @@ export function computeAdaptiveEngine(
 
   const setAdjustmentLabel =
     mode === 'overload' ? '+1 working set on primary lifts' : mode === 'deload' ? '-1 set & joint-safe tempo' : 'Matched baseline sets';
-  const restAdjustmentSec = mode === 'deload' ? 15 : mode === 'overload' ? 0 : 0;
+  const restAdjustmentSec = mode === 'deload' ? 15 : 0;
 
   const summary =
     mode === 'overload'
       ? `Aria detected ${recoveryReport.overallScore}% readiness and solid completion on recent sessions. Adding an extra top set and holding crisp rest intervals.`
       : mode === 'deload'
       ? `Scaling session load down based on ${recoveryReport.overallScore}% readiness / ${lastFeedback.replace('_', ' ')} feedback so you stay consistent without burnout.`
-      : `Maintaining structured progression aligned to your ${profile.goal.replace('_', ' ')} profile and ${profile.training_location} equipment.`;
+      : `Maintaining structured progression aligned to your ${profile.goal.replace(/_/g, ' ')} profile and ${profile.training_location} equipment.`;
 
   const regular = workouts
     .filter(w => !w.is_rescue)
@@ -290,19 +329,31 @@ export function computeAdaptiveEngine(
           return { ...ex, sets: nextSets };
         });
 
-      const adapted: Workout = {
+      const candidate: Workout = {
         ...w,
         difficulty: adaptedDifficulty,
         exercises: adaptedExercises.length > 0 ? adaptedExercises : w.exercises,
       };
+      const validated = validateAndRemediateWorkoutPlan({
+        workout: candidate,
+        profile,
+        recentLogs: workoutLogs,
+        recovery: latestRecovery,
+        safetyScreening,
+      });
       const matchScore = scoreWorkoutForProfile(w, profile);
-      const filteredCount = w.exercises.length - adapted.exercises.length;
-      const appliedNote =
-        filteredCount > 0
-          ? `${filteredCount} disliked movement skipped · ${setAdjustmentLabel}`
-          : setAdjustmentLabel;
+      const filteredCount = w.exercises.length - candidate.exercises.length;
+      const safetyNote =
+        validated.report.remediationsApplied.length > 0
+          ? `Safety audit: ${validated.report.remediationsApplied[0]}`
+          : '';
+      const appliedNote = safetyNote
+        ? safetyNote
+        : filteredCount > 0
+        ? `${filteredCount} disliked movement skipped · ${setAdjustmentLabel}`
+        : setAdjustmentLabel;
 
-      return { base: w, adapted, matchScore, appliedNote };
+      return { base: w, adapted: validated.workout, matchScore, appliedNote };
     })
     .sort((a, b) => b.matchScore - a.matchScore);
 
@@ -368,6 +419,7 @@ export function getBudgetFoodRecommendations(
   profile: Profile,
   dailyBudgetInr: number,
   slotFilter: MealSlot | 'all' = 'all',
+  allergens: string[] = [],
 ): {
   picks: BudgetFoodPick[];
   suggestedDayPlan: { slot: MealSlot; pick: BudgetFoodPick }[];
@@ -375,9 +427,10 @@ export function getBudgetFoodRecommendations(
   totalDayProteinG: number;
   totalDayCalories: number;
 } {
+  const combinedExclusions = [...(profile.food_preferences ?? []), ...allergens];
   const allowed = FOODS.filter(
     f =>
-      isFoodAllowed(f, profile.dietary_preference, profile.food_preferences) &&
+      isFoodAllowed(f, profile.dietary_preference, combinedExclusions) &&
       (slotFilter === 'all' || f.slots.includes(slotFilter)),
   );
 
@@ -520,75 +573,102 @@ export function evaluateGlobalMissions(
 }
 
 /* -------------------------------------------------------------------------- */
-/* 6. CORPORATE WELLNESS INTELLIGENCE (K-ANONYMITY AGGREGATE ONLY)            */
+/* 6. WEEKLY FITNESS TELEMETRY & GAMIFICATION SNAPSHOT                        */
 /* -------------------------------------------------------------------------- */
 
-export interface DepartmentAggregate {
-  department: string;
-  cohortSize: number; // Strictly >= 15 for privacy k-anonymity
-  weeklyActivePct: number;
-  avgMobilityBreaksPct: number;
-  hydrationCompliancePct: number;
-  burnoutRiskLabel: 'Low' | 'Moderate';
+export interface WeeklyTelemetrySnapshot {
+  workoutsCompleted7d: number;
+  activeDays7d: number;
+  targetDaysPerWeek: number;
+  totalMinutes7d: number;
+  avgCompletionPct: number;
+  lastFeedback: string | null;
+  consistencyStreakDays: number;
+  caloriesConsumedToday: number;
+  caloriesTarget: number;
+  proteinConsumedToday: number;
+  proteinTarget: number;
+  waterConsumedMl: number;
+  waterTargetMl: number;
+  recoveryScore: number | null;
+  restDayRecommended: boolean;
+  restDayReason: string;
 }
 
-export function getCorporateAggregateAnalytics(
-  employeeOptedIn: boolean,
-  athleteRecoveryScore: number | null,
-): {
-  kAnonymityThreshold: number;
-  totalCoveredEmployees: number;
-  overallParticipationPct: number;
-  avgRecoveryBracket: string;
-  departments: DepartmentAggregate[];
-} {
-  // Strictly aggregate, de-identified department cohorts (never exposing individual user PII/health)
-  const recoveryBoost = employeeOptedIn && (athleteRecoveryScore ?? 70) >= 75 ? 1 : 0;
-  const departments: DepartmentAggregate[] = [
-    {
-      department: 'Engineering & Product',
-      cohortSize: 142 + (employeeOptedIn ? 1 : 0),
-      weeklyActivePct: 74 + recoveryBoost,
-      avgMobilityBreaksPct: 68,
-      hydrationCompliancePct: 79,
-      burnoutRiskLabel: 'Low',
-    },
-    {
-      department: 'Operations & Logistics',
-      cohortSize: 96,
-      weeklyActivePct: 66,
-      avgMobilityBreaksPct: 54,
-      hydrationCompliancePct: 71,
-      burnoutRiskLabel: 'Moderate',
-    },
-    {
-      department: 'Design & Marketing',
-      cohortSize: 64,
-      weeklyActivePct: 81,
-      avgMobilityBreaksPct: 74,
-      hydrationCompliancePct: 84,
-      burnoutRiskLabel: 'Low',
-    },
-    {
-      department: 'Customer Success',
-      cohortSize: 88,
-      weeklyActivePct: 69,
-      avgMobilityBreaksPct: 61,
-      hydrationCompliancePct: 76,
-      burnoutRiskLabel: 'Low',
-    },
-  ];
+export function computeWeeklyFitnessTelemetry(
+  profile: Profile,
+  workoutLogs: WorkoutLog[],
+  nutritionLogsByDate: Record<string, NutritionLog>,
+  todayNutrition: NutritionLog,
+  recoveryHistory: RecoveryCheckin[],
+): WeeklyTelemetrySnapshot {
+  const cutoff = Date.now() - 7 * 86400000;
+  const recent7d = workoutLogs.filter(w => new Date(w.completed_at).getTime() >= cutoff);
+  const totalMinutes7d = recent7d.reduce((acc, w) => acc + (w.duration_min ?? 30), 0);
+  const avgCompletionPct = recent7d.length
+    ? Math.round(recent7d.reduce((acc, w) => acc + (w.completion_pct ?? 100), 0) / recent7d.length)
+    : 0;
+  const activeWorkoutDays = new Set(recent7d.map(w => w.completed_at.slice(0, 10)));
 
-  const totalCovered = departments.reduce((sum, d) => sum + d.cohortSize, 0);
-  const weightedActive = Math.round(
-    departments.reduce((sum, d) => sum + d.weeklyActivePct * d.cohortSize, 0) / totalCovered,
-  );
+  const activeMealDays = new Set<string>();
+  for (const [k, log] of Object.entries(nutritionLogsByDate)) {
+    if (log?.meals?.some(m => m.completed)) activeMealDays.add(k);
+  }
+  const combinedActiveDays = new Set<string>([...activeWorkoutDays, ...activeMealDays]);
+  const today = new Date();
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(
+    today.getDate(),
+  ).padStart(2, '0')}`;
+  const cursor = new Date(today);
+  if (!combinedActiveDays.has(todayKey)) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  let streak = 0;
+  const toKey = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  while (combinedActiveDays.has(toKey(cursor))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  const latestRec = recoveryHistory[0] ?? null;
+  const recoveryScore = latestRec
+    ? latestRec.recovery_score || computeRecoveryScore(latestRec)
+    : null;
+  const lastFeedback = workoutLogs[0]?.difficulty_feedback ?? null;
+  const restDayRecommended =
+    (recoveryScore !== null && recoveryScore < 55) ||
+    lastFeedback === 'very_hard' ||
+    recent7d.length >= Math.max(5, (profile.training_days_per_week || 4) + 1);
+
+  const restDayReason =
+    recoveryScore !== null && recoveryScore < 55
+      ? `Recovery score dropped to ${recoveryScore}% — schedule active mobility & sleep restoration today.`
+      : lastFeedback === 'very_hard'
+      ? 'Last session rated very hard — lower CNS load or take an active recovery walk today.'
+      : recent7d.length >= Math.max(5, (profile.training_days_per_week || 4) + 1)
+      ? `Completed ${recent7d.length} sessions in 7 days — schedule a deliberate rest day to supercompensate.`
+      : 'Readiness signals support scheduled training with proper warm-up & hydration.';
+
+  const consumedToday = completedMacros(todayNutrition.meals);
 
   return {
-    kAnonymityThreshold: 15,
-    totalCoveredEmployees: totalCovered,
-    overallParticipationPct: weightedActive,
-    avgRecoveryBracket: '72–78% Company Band',
-    departments,
+    workoutsCompleted7d: recent7d.length,
+    activeDays7d: activeWorkoutDays.size,
+    targetDaysPerWeek: profile.training_days_per_week || 4,
+    totalMinutes7d,
+    avgCompletionPct,
+    lastFeedback,
+    consistencyStreakDays: streak,
+    caloriesConsumedToday: Math.round(consumedToday.calories),
+    caloriesTarget: todayNutrition.calories_target,
+    proteinConsumedToday: Math.round(consumedToday.protein_g),
+    proteinTarget: todayNutrition.protein_target_g,
+    waterConsumedMl: todayNutrition.water_consumed_ml,
+    waterTargetMl: todayNutrition.water_target_ml,
+    recoveryScore,
+    restDayRecommended,
+    restDayReason,
   };
 }
+

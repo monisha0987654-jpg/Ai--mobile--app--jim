@@ -69,6 +69,7 @@ export function buildManualMeal(input: ManualEntryInput, slot: MealSlot): { meal
       fat_g: round1(fat * servings),
       ingredients: parseIngredients(input.ingredients),
       completed: false,
+      nutrition_source: 'manual_entry',
     },
   };
 }

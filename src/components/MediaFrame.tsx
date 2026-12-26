@@ -32,7 +32,7 @@ export const MediaFrame: React.FC<MediaFrameProps> = ({
   };
 
   return (
-    <div className={`relative overflow-hidden bg-[#16171D] ${className}`}>
+    <div className={`relative overflow-hidden bg-[#0D0F14] ${className}`}>
       {activeSrc ? (
         <img
           src={activeSrc}
@@ -42,15 +42,15 @@ export const MediaFrame: React.FC<MediaFrameProps> = ({
           className={`h-full w-full object-cover ${imgClassName}`}
         />
       ) : (
-        <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#16171D] to-[#0E0F13] p-4 text-center">
-          <Dumbbell className="h-6 w-6 text-[#E11D74]/75" />
-          <span className="text-xs font-medium text-[#9CA3AF]">{alt}</span>
+        <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#12151E] to-[#090B10] p-4 text-center">
+          <Dumbbell className="h-6 w-6 text-[#D6B98C]/75" />
+          <span className="text-xs font-medium text-[#94A3B8]">{alt}</span>
         </div>
       )}
       {scrim && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#09090B]/90 via-[#09090B]/40 to-transparent"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#07080B]/90 via-[#07080B]/40 to-transparent"
         />
       )}
     </div>

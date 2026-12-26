@@ -1,5 +1,13 @@
 export type Sex = 'male' | 'female' | 'other';
-export type Goal = 'fat_loss' | 'muscle_gain' | 'strength' | 'body_recomposition' | 'general_fitness';
+export type Goal =
+  | 'fat_loss'
+  | 'muscle_gain'
+  | 'strength'
+  | 'glute_leg_development'
+  | 'athletic_performance'
+  | 'general_fitness'
+  | 'healthy_ageing'
+  | 'body_recomposition';
 export type FitnessLevel = 'beginner' | 'intermediate' | 'advanced';
 export type TrainingLocation = 'gym' | 'home';
 export type DailyActivity = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
@@ -34,10 +42,16 @@ export interface Profile {
   sleep_duration: string;
   dietary_preference: string;
   food_preferences: string[];
+  keto_carb_limit_g?: number | null;
   onboarding_completed: boolean;
   is_pro: boolean;
   pro_test_mode?: boolean;
   subscription_sku?: string | null;
+  terms_accepted_version?: string | null;
+  terms_accepted_at?: string | null;
+  privacy_accepted_version?: string | null;
+  checkout_terms_accepted_version?: string | null;
+  checkout_terms_accepted_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -68,6 +82,8 @@ export interface Workout {
   is_rescue: boolean;
   rescue_duration_min: number | null;
   created_at: string;
+  is_recovery_adapted?: boolean;
+  recovery_adaptation_note?: string;
 }
 
 export interface WorkoutLog {
@@ -90,6 +106,7 @@ export interface RecoveryCheckin {
   user_id: string;
   energy: number;
   sleep_quality: number;
+  sleep_hours?: number | null;
   soreness: number;
   stress: number;
   recovery_score: number;
@@ -113,6 +130,8 @@ export interface Meal {
   quantity?: number;
   carbs_g?: number;
   fat_g?: number;
+  fiber_g?: number;
+  nutrition_source?: 'verified_catalog' | 'ai_photo_estimate' | 'manual_entry';
 }
 
 export interface NutritionLog {

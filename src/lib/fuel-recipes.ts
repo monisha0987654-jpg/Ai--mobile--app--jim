@@ -1,205 +1,180 @@
-import type { Food } from '@/lib/food-catalog';
+import { FOOD_CATEGORIES, type Food } from '@/lib/food-catalog';
 import type { Meal } from '@/types/database';
+
+import acaiBowlImg from '@/assets/images/food_acai_bowl_1795370589449.jpg';
+import avocadoOatsImg from '@/assets/images/food_avocado_oats_1795366947102.jpg';
+import avocadoToastImg from '@/assets/images/food_avocado_toast_1795370590361.jpg';
+import bananaShakeImg from '@/assets/images/food_banana_shake_1795370663747.jpg';
+import berryMangoSmoothiesImg from '@/assets/images/food_berry_mango_smoothies_1795366947148.jpg';
+import berrySmoothieImg from '@/assets/images/food_berry_smoothie_1795370590052.jpg';
+import chickenBiryaniImg from '@/assets/images/food_chicken_biryani_1795370665495.jpg';
+import chickenSaladImg from '@/assets/images/food_chicken_salad_1795366947787.jpg';
+import chickenTikkaImg from '@/assets/images/food_chicken_tikka_1795370590305.jpg';
+import chocShakeImg from '@/assets/images/food_chocolate_shake_1795366946869.jpg';
+import dosaChillaImg from '@/assets/images/food_dosa_chilla_1795370592861.jpg';
+import fruitBowlImg from '@/assets/images/food_fruit_bowl_1795370665397.jpg';
+import fruitParfaitImg from '@/assets/images/food_fruit_parfait_1795366947522.jpg';
+import greenSmoothieImg from '@/assets/images/food_green_smoothie_1795370590802.jpg';
+import indianBreakfastImg from '@/assets/images/food_indian_breakfast_1795366946874.jpg';
+import indianThaliImg from '@/assets/images/food_indian_thali_1795370591747.jpg';
+import mangoShakeImg from '@/assets/images/food_mango_shake_1795370590150.jpg';
+import nutsDryFruitsImg from '@/assets/images/food_nuts_dryfruits_1795370590519.jpg';
+import overnightOatsImg from '@/assets/images/food_overnight_oats_1795370590058.jpg';
+import paneerTikkaImg from '@/assets/images/food_paneer_tikka_1795370589460.jpg';
+import plantShakeImg from '@/assets/images/food_plant_shake_1795370664171.jpg';
+import salmonDinnerImg from '@/assets/images/food_salmon_dinner_1795366947670.jpg';
+import scrambledEggsImg from '@/assets/images/food_scrambled_eggs_1795370589499.jpg';
+import strawberrySmoothieImg from '@/assets/images/food_strawberry_smoothie_1795370590214.jpg';
+import tofuStirFryImg from '@/assets/images/food_tofu_stirfry_1795370665439.jpg';
+import turkeyWrapImg from '@/assets/images/food_turkey_wrap_1795370664247.jpg';
+import vanillaWheyImg from '@/assets/images/food_vanilla_whey_1795370589779.jpg';
+import wrapsSnacksImg from '@/assets/images/food_wraps_snacks_1795366947436.jpg';
+import indianBowlFallbackImg from '@/assets/images/nutrition_indian_bowl_1795366134627.jpg';
+
+const FOOD_IMAGE_BY_ID: Record<string, string> = {
+  idli: dosaChillaImg,
+  'plain-dosa': dosaChillaImg,
+  'moong-chilla': dosaChillaImg,
+  'veg-upma': indianBreakfastImg,
+  poha: indianBreakfastImg,
+  'masala-oats': avocadoOatsImg,
+  'paneer-bhurji-roti': paneerTikkaImg,
+  'paneer-bhurji-bowl': paneerTikkaImg,
+  'paneer-tikka': paneerTikkaImg,
+  'soya-tikka-saag': paneerTikkaImg,
+  'eggs-toast': scrambledEggsImg,
+  'egg-white-omelette': scrambledEggsImg,
+  'hard-boiled-eggs': scrambledEggsImg,
+  'egg-bhurji-roti': scrambledEggsImg,
+  'veg-frittata': scrambledEggsImg,
+  'avocado-egg-toast': avocadoToastImg,
+  'greek-parfait': fruitParfaitImg,
+  'honey-yogurt-walnut': fruitParfaitImg,
+  'cottage-cheese-bowl': fruitParfaitImg,
+  'overnight-oats': overnightOatsImg,
+  'berry-pancakes': fruitParfaitImg,
+  'chicken-quinoa-bowl': chickenSaladImg,
+  'chicken-salad': chickenSaladImg,
+  'chicken-caesar': chickenSaladImg,
+  'caesar-salad-light': chickenSaladImg,
+  'tuna-bean-salad': chickenSaladImg,
+  'turkey-wrap': turkeyWrapImg,
+  'falafel-wrap': turkeyWrapImg,
+  'bean-sweet-potato-tacos': turkeyWrapImg,
+  'fish-tacos': turkeyWrapImg,
+  'lentil-soup': indianBowlFallbackImg,
+  'veg-soup-toast': indianBowlFallbackImg,
+  'dal-rice-sabzi': indianThaliImg,
+  'chana-saag-rice': indianThaliImg,
+  'veg-thali': indianThaliImg,
+  'dal-tadka': indianThaliImg,
+  'rajma-quinoa-bowl': indianThaliImg,
+  'chicken-tikka-saag': chickenTikkaImg,
+  'chicken-sweet-potato': chickenTikkaImg,
+  'souvlaki-plate': chickenTikkaImg,
+  'fish-tikka-kachumber': chickenTikkaImg,
+  'fish-curry-rice': salmonDinnerImg,
+  'salmon-poke': salmonDinnerImg,
+  'salmon-veg': salmonDinnerImg,
+  'lean-steak': salmonDinnerImg,
+  'turkey-meatballs': salmonDinnerImg,
+  'chicken-biryani-light': chickenBiryaniImg,
+  'chicken-teriyaki': chickenBiryaniImg,
+  'tofu-veg-stir-fry': tofuStirFryImg,
+  'tofu-scramble': tofuStirFryImg,
+  'tofu-curry-naan': tofuStirFryImg,
+  'chickpea-buddha-bowl': tofuStirFryImg,
+  'miso-edamame': tofuStirFryImg,
+  'hummus-plate': wrapsSnacksImg,
+  'feta-quinoa': chickenSaladImg,
+  'veg-spring-rolls': wrapsSnacksImg,
+  'rice-cakes-hummus': wrapsSnacksImg,
+  'nuts-dry-fruits': nutsDryFruitsImg,
+  'roasted-chickpeas': nutsDryFruitsImg,
+  'apple-almond-butter': nutsDryFruitsImg,
+  'acai-bowl': acaiBowlImg,
+  'fruit-bowl': fruitBowlImg,
+  'baked-apple': fruitBowlImg,
+  'dark-chocolate-berries': berryMangoSmoothiesImg,
+  'chia-mango-pudding': berryMangoSmoothiesImg,
+  'berry-smoothie': berrySmoothieImg,
+  'green-smoothie': greenSmoothieImg,
+  'strawberry-smoothie': strawberrySmoothieImg,
+  'protein-smoothie': bananaShakeImg,
+  'whey-shake': vanillaWheyImg,
+  'plant-protein-shake': plantShakeImg,
+  'sattu-protein-cooler': plantShakeImg,
+  'chocolate-whey-milk': chocShakeImg,
+  'mango-protein-shake': mangoShakeImg,
+};
+
+export function getFoodImage(item: Food | Meal): string {
+  const id = 'id' in item ? item.id : item.food_id;
+  if (id && FOOD_IMAGE_BY_ID[id]) {
+    return FOOD_IMAGE_BY_ID[id];
+  }
+  if ('image_url' in item && item.image_url) {
+    return item.image_url;
+  }
+  const catKey = 'category' in item ? item.category : item.image_query;
+  const cat = FOOD_CATEGORIES.find(c => c.key === catKey);
+  return cat?.image_url ?? indianBowlFallbackImg;
+}
+
+export interface StructuredIngredient {
+  amount: number | null;
+  unit: string;
+  item: string;
+  scalable?: boolean;
+}
 
 export interface FoodRecipeDetails {
   prepTimeMin: number;
   ingredients: string[];
+  structuredIngredients?: StructuredIngredient[];
   instructions: string[];
 }
 
-import indianBreakfastImg from '@/assets/images/food_indian_breakfast_1795366946874.jpg';
-import avocadoOatsImg from '@/assets/images/food_avocado_oats_1795366947102.jpg';
-import chickenSaladImg from '@/assets/images/food_chicken_salad_1795366947787.jpg';
-import indianBowlImg from '@/assets/images/nutrition_indian_bowl_1795366134627.jpg';
-import healthySpreadImg from '@/assets/images/fuel_healthy_spread_1795366134197.jpg';
-import homeNutritionImg from '@/assets/images/home_nutrition_spotlight_1795368704519.jpg';
-import salmonDinnerImg from '@/assets/images/food_salmon_dinner_1795366947670.jpg';
-import wrapsSnacksImg from '@/assets/images/food_wraps_snacks_1795366947436.jpg';
-import fruitParfaitImg from '@/assets/images/food_fruit_parfait_1795366947522.jpg';
-import berryMangoImg from '@/assets/images/food_berry_mango_smoothies_1795366947148.jpg';
-import chocShakeImg from '@/assets/images/food_chocolate_shake_1795366946869.jpg';
-
-import strawberrySmoothieImg from '@/assets/images/food_strawberry_smoothie_1795370590214.jpg';
-import mangoShakeImg from '@/assets/images/food_mango_shake_1795370590150.jpg';
-import berrySmoothieImg from '@/assets/images/food_berry_smoothie_1795370590052.jpg';
-import greenSmoothieImg from '@/assets/images/food_green_smoothie_1795370590802.jpg';
-import vanillaWheyImg from '@/assets/images/food_vanilla_whey_1795370589779.jpg';
-import overnightOatsImg from '@/assets/images/food_overnight_oats_1795370590058.jpg';
-import avocadoToastImg from '@/assets/images/food_avocado_toast_1795370590361.jpg';
-import indianThaliImg from '@/assets/images/food_indian_thali_1795370591747.jpg';
-import chickenTikkaImg from '@/assets/images/food_chicken_tikka_1795370590305.jpg';
-import paneerTikkaImg from '@/assets/images/food_paneer_tikka_1795370589460.jpg';
-import dosaChillaImg from '@/assets/images/food_dosa_chilla_1795370592861.jpg';
-import nutsDryFruitsImg from '@/assets/images/food_nuts_dryfruits_1795370590519.jpg';
-import acaiBowlImg from '@/assets/images/food_acai_bowl_1795370589449.jpg';
-import scrambledEggsImg from '@/assets/images/food_scrambled_eggs_1795370589499.jpg';
-import bananaShakeImg from '@/assets/images/food_banana_shake_1795370663747.jpg';
-import plantShakeImg from '@/assets/images/food_plant_shake_1795370664171.jpg';
-import turkeyWrapImg from '@/assets/images/food_turkey_wrap_1795370664247.jpg';
-import tofuStirFryImg from '@/assets/images/food_tofu_stirfry_1795370665439.jpg';
-import fruitBowlImg from '@/assets/images/food_fruit_bowl_1795370665397.jpg';
-import chickenBiryaniImg from '@/assets/images/food_chicken_biryani_1795370665495.jpg';
-
-/** Per-dish bespoke image registry so distinct dishes do not repeat photos */
-const SPECIFIC_IMAGES: Record<string, string> = {
-  // Indian Breakfast
-  idli: indianBreakfastImg,
-  'plain-dosa': dosaChillaImg,
-  'veg-upma': indianBowlImg,
-  poha: indianThaliImg,
-  'moong-chilla': dosaChillaImg,
-  'paneer-bhurji-roti': paneerTikkaImg,
-  'masala-oats': avocadoOatsImg,
-
-  // International Breakfast
-  'eggs-toast': scrambledEggsImg,
-  'greek-parfait': fruitParfaitImg,
-  'overnight-oats': overnightOatsImg,
-  'avocado-egg-toast': avocadoToastImg,
-  'berry-pancakes': acaiBowlImg,
-
-  // Healthy Lunch & Bowls
-  'chicken-quinoa-bowl': homeNutritionImg,
-  'chicken-salad': chickenSaladImg,
-  'tuna-bean-salad': healthySpreadImg,
-  'turkey-wrap': turkeyWrapImg,
-  'lentil-soup': indianBowlImg,
-
-  // Indian Meals & Thalis
-  'dal-rice-sabzi': indianBowlImg,
-  'chana-saag-rice': tofuStirFryImg,
-  'chicken-tikka-saag': chickenTikkaImg,
-  'veg-thali': indianThaliImg,
-  'fish-curry-rice': salmonDinnerImg,
-  'paneer-tikka': paneerTikkaImg,
-  'chicken-biryani-light': chickenBiryaniImg,
-
-  // Asian
-  'tofu-veg-stir-fry': tofuStirFryImg,
-  'chicken-teriyaki': homeNutritionImg,
-  'miso-edamame': tofuStirFryImg,
-  'salmon-poke': salmonDinnerImg,
-  'veg-spring-rolls': wrapsSnacksImg,
-
-  // Mediterranean & Dinner
-  'salmon-veg': salmonDinnerImg,
-  'hummus-plate': wrapsSnacksImg,
-  'falafel-wrap': wrapsSnacksImg,
-  'souvlaki-plate': chickenTikkaImg,
-  'feta-quinoa': chickenSaladImg,
-
-  // High Protein
-  'chicken-sweet-potato': homeNutritionImg,
-  'egg-white-omelette': scrambledEggsImg,
-  'lean-steak': salmonDinnerImg,
-  'tofu-scramble': scrambledEggsImg,
-  'cottage-cheese-bowl': fruitParfaitImg,
-
-  // Vegetarian & Vegan
-  'chickpea-buddha-bowl': healthySpreadImg,
-  'tofu-curry-naan': paneerTikkaImg,
-  'dal-tadka': indianThaliImg,
-  'bean-sweet-potato-tacos': wrapsSnacksImg,
-
-  // Non-Veg
-  'fish-tacos': wrapsSnacksImg,
-  'turkey-meatballs': chickenTikkaImg,
-  'chicken-caesar': chickenSaladImg,
-
-  // Healthy Snacks & Nuts
-  'nuts-dry-fruits': nutsDryFruitsImg,
-  'roasted-chickpeas': nutsDryFruitsImg,
-  'apple-almond-butter': wrapsSnacksImg,
-  'hard-boiled-eggs': scrambledEggsImg,
-  'rice-cakes-hummus': avocadoToastImg,
-
-  // Fruits, Smoothies & Protein Shakes (100% unique image per drink/bowl)
-  'acai-bowl': acaiBowlImg,
-  'protein-smoothie': bananaShakeImg,
-  'berry-smoothie': berrySmoothieImg,
-  'fruit-bowl': fruitBowlImg,
-  'green-smoothie': greenSmoothieImg,
-  'whey-shake': vanillaWheyImg,
-  'plant-protein-shake': plantShakeImg,
-  'chocolate-whey-milk': chocShakeImg,
-  'strawberry-smoothie': strawberrySmoothieImg,
-  'mango-protein-shake': mangoShakeImg,
-
-  // Healthy Desserts
-  'dark-chocolate-berries': berrySmoothieImg,
-  'honey-yogurt-walnut': fruitParfaitImg,
-  'chia-mango-pudding': berryMangoImg,
-  'baked-apple': overnightOatsImg,
-
-  // Dinner Light
-  'veg-soup-toast': avocadoToastImg,
-  'caesar-salad-light': chickenSaladImg,
-  'veg-frittata': scrambledEggsImg,
-};
-
-export function getFoodImage(item: {
-  id?: string;
-  food_id?: string;
-  name?: string;
-  category?: string;
-  image_query?: string;
-  meal_type?: string;
-}): string {
-  const id = (item.id || item.food_id || '').toLowerCase();
-  if (id && SPECIFIC_IMAGES[id]) {
-    return SPECIFIC_IMAGES[id];
+function formatScaledAmount(amount: number, unit: string): string {
+  const cleanUnit = unit.trim();
+  if (cleanUnit === 'g' || cleanUnit === 'ml') {
+    const rounded = Math.max(1, Math.round(amount));
+    return `${rounded}${cleanUnit}`;
   }
-
-  const name = (item.name || '').toLowerCase();
-  const cat = (item.category || item.image_query || '').toLowerCase();
-
-  if (name.includes('strawberry')) return strawberrySmoothieImg;
-  if (name.includes('mango') && (name.includes('shake') || name.includes('smoothie'))) return mangoShakeImg;
-  if (name.includes('banana') && (name.includes('peanut') || name.includes('smoothie') || name.includes('shake'))) return bananaShakeImg;
-  if (name.includes('berry') && name.includes('smoothie')) return berrySmoothieImg;
-  if (name.includes('green') && name.includes('smoothie')) return greenSmoothieImg;
-  if (name.includes('chocolate') && (name.includes('whey') || name.includes('shake'))) return chocShakeImg;
-  if (name.includes('plant') && name.includes('shake')) return plantShakeImg;
-  if (name.includes('whey')) return vanillaWheyImg;
-  if (name.includes('acai')) return acaiBowlImg;
-  if (name.includes('fruit')) return fruitBowlImg;
-  if (name.includes('oats') || name.includes('oatmeal')) return overnightOatsImg;
-  if (name.includes('avocado') && name.includes('toast')) return avocadoToastImg;
-  if (name.includes('thali')) return indianThaliImg;
-  if (name.includes('biryani') || name.includes('pulao')) return chickenBiryaniImg;
-  if (name.includes('paneer')) return paneerTikkaImg;
-  if (name.includes('tikka') || name.includes('tandoori')) return chickenTikkaImg;
-  if (name.includes('chilla') || name.includes('dosa')) return dosaChillaImg;
-  if (name.includes('idli') || name.includes('upma') || name.includes('poha')) return indianBreakfastImg;
-  if (name.includes('dal') || name.includes('curry') || name.includes('roti')) return indianBowlImg;
-  if (name.includes('nuts') || name.includes('almond') || name.includes('walnut') || name.includes('chickpeas')) return nutsDryFruitsImg;
-  if (name.includes('wrap') || name.includes('sandwich') || name.includes('taco') || name.includes('hummus')) return turkeyWrapImg;
-  if (name.includes('tofu') || name.includes('stir fry') || name.includes('miso')) return tofuStirFryImg;
-  if (name.includes('scrambled') || name.includes('omelette') || name.includes('frittata') || name.includes('egg')) return scrambledEggsImg;
-  if (name.includes('parfait') || name.includes('yogurt') || name.includes('cottage')) return fruitParfaitImg;
-  if (name.includes('salmon') || name.includes('fish') || name.includes('steak')) return salmonDinnerImg;
-  if (name.includes('quinoa') || name.includes('sweet potato') || name.includes('chicken')) return homeNutritionImg;
-  if (name.includes('salad') || name.includes('bowl')) return chickenSaladImg;
-
-  if (cat === 'indian_breakfast') return indianBreakfastImg;
-  if (cat === 'indian_meals') return indianBowlImg;
-  if (cat === 'protein_shakes') return chocShakeImg;
-  if (cat === 'fruits_smoothies') return berryMangoImg;
-  if (cat === 'healthy_snacks') return nutsDryFruitsImg;
-
-  // Slot-specific appetizing food image fallback so Breakfast, Lunch, Dinner & Snacks remain visually distinct
-  if (item.meal_type === 'breakfast') return avocadoOatsImg;
-  if (item.meal_type === 'lunch') return homeNutritionImg;
-  if (item.meal_type === 'dinner') return salmonDinnerImg;
-  if (item.meal_type === 'snack') return nutsDryFruitsImg;
-
-  return healthySpreadImg;
+  // Quarter-step rounding keeps fractions/teaspoons/cups clean
+  const q = Math.round(amount * 4) / 4;
+  if (q === 0.25) return cleanUnit ? `1/4 ${cleanUnit}` : '1/4';
+  if (q === 0.5) return cleanUnit ? `1/2 ${cleanUnit}` : '1/2';
+  if (q === 0.75) return cleanUnit ? `3/4 ${cleanUnit}` : '3/4';
+  const numStr = Number.isInteger(q) ? String(q) : String(Number(q.toFixed(2)));
+  return cleanUnit ? `${numStr} ${cleanUnit}` : numStr;
 }
 
-const SPECIFIC_RECIPES: Record<string, FoodRecipeDetails> = {
+export function formatIngredientLine(ing: StructuredIngredient, portion = 1): string {
+  if (ing.amount === null || ing.scalable === false) {
+    return ing.unit ? `${ing.unit} ${ing.item}` : ing.item;
+  }
+  const scaled = ing.amount * portion;
+  const qtyLabel = formatScaledAmount(scaled, ing.unit);
+  return `${qtyLabel} ${ing.item}`;
+}
+
+interface StructuredRecipeEntry {
+  prepTimeMin: number;
+  ingredients: StructuredIngredient[];
+  instructions: string[];
+}
+
+const SPECIFIC_RECIPES: Record<string, StructuredRecipeEntry> = {
   'moong-chilla': {
     prepTimeMin: 15,
-    ingredients: ['1 cup soaked yellow moong dal', '1/4 cup finely chopped onion & coriander', '1/2 tsp cumin & turmeric', '1 tsp cold-pressed oil', 'Mint coriander chutney'],
+    ingredients: [
+      { amount: 1, unit: 'cup', item: 'soaked yellow moong dal' },
+      { amount: 0.25, unit: 'cup', item: 'finely chopped onion & coriander' },
+      { amount: 0.5, unit: 'tsp', item: 'cumin & turmeric' },
+      { amount: 1, unit: 'tsp', item: 'cold-pressed oil' },
+      { amount: 2, unit: 'tbsp', item: 'mint coriander chutney' },
+    ],
     instructions: [
       'Blend soaked moong dal with fresh ginger, green chili, and water into a smooth pourable batter.',
       'Stir in finely diced onions, chopped coriander, cumin seeds, and sea salt.',
@@ -209,7 +184,13 @@ const SPECIFIC_RECIPES: Record<string, FoodRecipeDetails> = {
   },
   'paneer-tikka': {
     prepTimeMin: 18,
-    ingredients: ['180g low-fat malai paneer cubes', '1/2 cup hung Greek curd marinade', '1 cup diced red & yellow bell peppers', '1 tsp Kashmiri chili, chaat masala & ginger-garlic', 'Mint coriander chutney'],
+    ingredients: [
+      { amount: 180, unit: 'g', item: 'low-fat malai paneer cubes' },
+      { amount: 0.5, unit: 'cup', item: 'hung Greek curd marinade' },
+      { amount: 1, unit: 'cup', item: 'diced red & yellow bell peppers' },
+      { amount: 1, unit: 'tsp', item: 'Kashmiri chili, chaat masala & ginger-garlic' },
+      { amount: 2, unit: 'tbsp', item: 'mint coriander chutney' },
+    ],
     instructions: [
       'Whisk strained yogurt with ginger-garlic paste, cumin, Kashmiri chili, and lemon juice.',
       'Coat paneer cubes and bell pepper squares gently and rest 15 minutes.',
@@ -219,7 +200,13 @@ const SPECIFIC_RECIPES: Record<string, FoodRecipeDetails> = {
   },
   'veg-thali': {
     prepTimeMin: 25,
-    ingredients: ['1 bowl yellow dal tadka', '2 whole-wheat multigrain phulkas', '1 bowl sautéed spinach greens', '1/2 cup cucumber mint raita', 'Fresh diced kachumber salad'],
+    ingredients: [
+      { amount: 1, unit: 'bowl', item: 'yellow dal tadka' },
+      { amount: 2, unit: '', item: 'whole-wheat multigrain phulkas' },
+      { amount: 1, unit: 'bowl', item: 'sautéed spinach greens' },
+      { amount: 0.5, unit: 'cup', item: 'cucumber mint raita' },
+      { amount: 1, unit: 'cup', item: 'fresh diced kachumber salad' },
+    ],
     instructions: [
       'Simmer yellow moong/toor dal with turmeric and temper lightly with cumin seeds and garlic.',
       'Quickly sauté chopped greens with crushed garlic and a splash of lemon.',
@@ -228,16 +215,28 @@ const SPECIFIC_RECIPES: Record<string, FoodRecipeDetails> = {
   },
   'avocado-egg-toast': {
     prepTimeMin: 8,
-    ingredients: ['1 thick slice seeded sourdough bread', '1/2 ripe Hass avocado', '1 pasture-raised poached egg', 'Chili flakes, sesame seeds, lemon & sea salt'],
+    ingredients: [
+      { amount: 1, unit: 'thick slice', item: 'seeded sourdough bread' },
+      { amount: 0.5, unit: '', item: 'ripe Hass avocado' },
+      { amount: 1, unit: '', item: 'pasture-raised poached egg' },
+      { amount: null, unit: '', item: 'Chili flakes, cracked black pepper, lemon & sea salt', scalable: false },
+    ],
     instructions: [
       'Toast thick-cut seeded sourdough until deeply golden and crisp.',
       'Mash ripe avocado with fresh lemon juice and flaky salt, then spread generously.',
-      'Top with a warm soft-poached egg, chili flakes, toasted sesame, and microgreens.',
+      'Top with a warm soft-poached egg, chili flakes, cracked black pepper, and microgreens.',
     ],
   },
   'overnight-oats': {
     prepTimeMin: 5,
-    ingredients: ['1/2 cup old-fashioned rolled oats', '1/2 cup Greek yogurt & 1/2 cup milk', '1 tbsp organic chia seeds', '1/2 cup blueberries, raspberries & sliced strawberries', '1 tbsp toasted sliced almonds'],
+    ingredients: [
+      { amount: 0.5, unit: 'cup', item: 'old-fashioned rolled oats' },
+      { amount: 0.5, unit: 'cup', item: 'Greek yogurt' },
+      { amount: 0.5, unit: 'cup', item: 'chilled milk' },
+      { amount: 1, unit: 'tbsp', item: 'organic chia seeds' },
+      { amount: 0.5, unit: 'cup', item: 'blueberries, raspberries & sliced strawberries' },
+      { amount: 1, unit: 'tbsp', item: 'toasted sliced almonds' },
+    ],
     instructions: [
       'Whisk rolled oats, milk, Greek yogurt, and chia seeds together in a chilled glass jar.',
       'Refrigerate overnight (or minimum 4 hours) until thick, silky, and spoonable.',
@@ -246,7 +245,12 @@ const SPECIFIC_RECIPES: Record<string, FoodRecipeDetails> = {
   },
   'chicken-quinoa-bowl': {
     prepTimeMin: 18,
-    ingredients: ['160g herb-marinated chicken breast', '3/4 cup cooked tricolor quinoa', '1 cup baby arugula & roasted sweet potato', 'Cherry tomatoes, cucumber & 1 tbsp tahini lemon dressing'],
+    ingredients: [
+      { amount: 160, unit: 'g', item: 'herb-marinated chicken breast' },
+      { amount: 0.75, unit: 'cup', item: 'cooked tricolor quinoa' },
+      { amount: 1, unit: 'cup', item: 'baby arugula & roasted sweet potato' },
+      { amount: 1, unit: 'tbsp', item: 'tahini lemon dressing with cherry tomatoes & cucumber' },
+    ],
     instructions: [
       'Season chicken breast with oregano, lemon zest, and cracked pepper, then sear 5 minutes per side.',
       'Layer fluffy quinoa, charred veggies, arugula, and tomatoes in a deep ceramic bowl.',
@@ -255,7 +259,12 @@ const SPECIFIC_RECIPES: Record<string, FoodRecipeDetails> = {
   },
   'chicken-salad': {
     prepTimeMin: 14,
-    ingredients: ['170g grilled chicken breast strips', '2 cups crisp romaine & baby greens', '8 Kalamata olives, cherry tomatoes & cucumber', '30g crumbled Greek feta & lemon oregano vinaigrette'],
+    ingredients: [
+      { amount: 170, unit: 'g', item: 'grilled chicken breast strips' },
+      { amount: 2, unit: 'cups', item: 'crisp romaine & baby greens' },
+      { amount: 8, unit: '', item: 'Kalamata olives with cherry tomatoes & cucumber' },
+      { amount: 30, unit: 'g', item: 'crumbled Greek feta & lemon oregano vinaigrette' },
+    ],
     instructions: [
       'Toss crisp washed greens with cucumber, tomatoes, olives, and lemon olive-oil dressing.',
       'Slice warm grilled herb chicken across the salad and crown with crumbled feta.',
@@ -263,7 +272,12 @@ const SPECIFIC_RECIPES: Record<string, FoodRecipeDetails> = {
   },
   'turkey-wrap': {
     prepTimeMin: 8,
-    ingredients: ['1 large whole-wheat flatbread', '120g sliced roasted turkey or grilled chicken', '1/3 sliced ripe avocado & crisp baby spinach', 'Roasted red bell peppers & 2 tbsp herb Greek yogurt dip'],
+    ingredients: [
+      { amount: 1, unit: 'large', item: 'whole-wheat flatbread' },
+      { amount: 120, unit: 'g', item: 'sliced roasted turkey or grilled chicken' },
+      { amount: 0.35, unit: '', item: 'sliced ripe avocado & crisp baby spinach' },
+      { amount: 2, unit: 'tbsp', item: 'herb Greek yogurt dip & roasted red peppers' },
+    ],
     instructions: [
       'Spread herb yogurt evenly across a warm whole-wheat flatbread.',
       'Layer baby spinach, turkey, avocado slices, cucumber, and roasted peppers tightly.',
@@ -272,7 +286,12 @@ const SPECIFIC_RECIPES: Record<string, FoodRecipeDetails> = {
   },
   'chicken-tikka-saag': {
     prepTimeMin: 20,
-    ingredients: ['180g tandoori-spiced chicken tikka', '2 cups blanched baby spinach puree', '1 tsp ginger-garlic paste, cumin & garam masala', 'Pickled red onion rings & fresh lime'],
+    ingredients: [
+      { amount: 180, unit: 'g', item: 'tandoori-spiced chicken tikka' },
+      { amount: 2, unit: 'cups', item: 'blanched baby spinach puree' },
+      { amount: 1, unit: 'tsp', item: 'ginger-garlic paste, cumin & garam masala' },
+      { amount: 1, unit: 'tbsp', item: 'ghee / cooking oil, pickled onion & lime' },
+    ],
     instructions: [
       'Grill yogurt-spiced chicken tikka pieces until lightly charred on edges.',
       'Temper ginger, garlic, and spices gently, then simmer velvety spinach puree for 5 minutes.',
@@ -281,7 +300,12 @@ const SPECIFIC_RECIPES: Record<string, FoodRecipeDetails> = {
   },
   'salmon-veg': {
     prepTimeMin: 20,
-    ingredients: ['170g wild salmon fillet', '150g roasted sweet potato wedges', '1 cup charred broccolini florets', '1 tsp olive oil, fresh dill & lemon wedges'],
+    ingredients: [
+      { amount: 170, unit: 'g', item: 'wild salmon fillet' },
+      { amount: 150, unit: 'g', item: 'roasted sweet potato wedges' },
+      { amount: 1, unit: 'cup', item: 'charred broccolini florets' },
+      { amount: 1, unit: 'tsp', item: 'olive oil, fresh dill & lemon wedges' },
+    ],
     instructions: [
       'Roast seasoned sweet potato wedges at 210°C for 15 minutes until caramelized.',
       'Pan-sear salmon fillet skin-side down with sea salt, dill, and lemon until tender.',
@@ -290,7 +314,12 @@ const SPECIFIC_RECIPES: Record<string, FoodRecipeDetails> = {
   },
   'tofu-veg-stir-fry': {
     prepTimeMin: 16,
-    ingredients: ['160g extra-firm cubed tofu', '1 cup broccoli florets, bok choy & bell peppers', '1/3 cup shelled edamame & 3/4 cup brown rice', '1 tbsp low-sodium tamari, grated ginger & toasted sesame'],
+    ingredients: [
+      { amount: 160, unit: 'g', item: 'extra-firm cubed tofu' },
+      { amount: 1, unit: 'cup', item: 'broccoli florets, bok choy & bell peppers' },
+      { amount: 0.75, unit: 'cup', item: 'steamed brown rice & shelled edamame' },
+      { amount: 1, unit: 'tbsp', item: 'low-sodium tamari, grated ginger & toasted sesame' },
+    ],
     instructions: [
       'Press and pan-sear tofu cubes in a hot wok until golden and crisp.',
       'Flash-stir broccoli, bok choy, peppers, and edamame with ginger-tamari glaze.',
@@ -299,7 +328,12 @@ const SPECIFIC_RECIPES: Record<string, FoodRecipeDetails> = {
   },
   'nuts-dry-fruits': {
     prepTimeMin: 2,
-    ingredients: ['15g roasted California almonds', '15g raw walnut halves & pistachios', '2 plump Medjool dates & 1 dried fig', '10g golden raisins & spiced crispy chickpeas'],
+    ingredients: [
+      { amount: 15, unit: 'g', item: 'roasted California almonds' },
+      { amount: 15, unit: 'g', item: 'raw walnut halves & pistachios' },
+      { amount: 2, unit: '', item: 'plump Medjool dates & dried fig' },
+      { amount: 10, unit: 'g', item: 'golden raisins & spiced crispy chickpeas' },
+    ],
     instructions: [
       'Portion almonds, walnuts, pistachios, and crispy chickpeas into a small snack bowl.',
       'Pair with chopped Medjool dates, figs, and golden raisins for balanced sustained energy.',
@@ -307,7 +341,12 @@ const SPECIFIC_RECIPES: Record<string, FoodRecipeDetails> = {
   },
   'chocolate-whey-milk': {
     prepTimeMin: 3,
-    ingredients: ['1 scoop dark chocolate whey isolate (33g protein)', '250ml cold skimmed or almond milk', '1/2 frozen banana (optional for creaminess)', '1 tsp dark cacao nibs & ice cubes'],
+    ingredients: [
+      { amount: 1, unit: 'scoop', item: 'dark chocolate whey isolate (33g protein)' },
+      { amount: 250, unit: 'ml', item: 'cold skimmed or oat milk' },
+      { amount: 0.5, unit: '', item: 'frozen banana (optional for creaminess)' },
+      { amount: 1, unit: 'tsp', item: 'dark cacao nibs & ice cubes' },
+    ],
     instructions: [
       'Pour chilled milk into a high-speed blender and add chocolate whey isolate and ice.',
       'Blend 25 seconds until thick, frosty, and restaurant-velvety.',
@@ -316,7 +355,12 @@ const SPECIFIC_RECIPES: Record<string, FoodRecipeDetails> = {
   },
   'strawberry-smoothie': {
     prepTimeMin: 4,
-    ingredients: ['1 cup sweet fresh or frozen strawberries', '1 scoop vanilla whey isolate (22g protein)', '200ml chilled unsweetened almond milk', '1 tsp chia seeds & fresh mint'],
+    ingredients: [
+      { amount: 1, unit: 'cup', item: 'sweet fresh or frozen strawberries' },
+      { amount: 1, unit: 'scoop', item: 'vanilla whey isolate (22g protein)' },
+      { amount: 200, unit: 'ml', item: 'chilled unsweetened almond milk' },
+      { amount: 1, unit: 'tsp', item: 'chia seeds & fresh mint' },
+    ],
     instructions: [
       'Combine strawberries, vanilla whey, cold almond milk, and ice in a blender.',
       'Blend on high until silky pink and frothy.',
@@ -325,7 +369,12 @@ const SPECIFIC_RECIPES: Record<string, FoodRecipeDetails> = {
   },
   'protein-smoothie': {
     prepTimeMin: 4,
-    ingredients: ['1 scoop vanilla or chocolate whey (30g protein)', '1 ripe banana', '1 tbsp natural unsweetened peanut butter', '250ml cold almond milk & crushed roasted peanuts'],
+    ingredients: [
+      { amount: 1, unit: 'scoop', item: 'vanilla or chocolate whey (30g protein)' },
+      { amount: 1, unit: '', item: 'ripe banana' },
+      { amount: 1, unit: 'tbsp', item: 'natural unsweetened peanut butter' },
+      { amount: 250, unit: 'ml', item: 'cold almond milk & crushed roasted peanuts' },
+    ],
     instructions: [
       'Blend cold almond milk, sliced banana, peanut butter, protein powder, and ice until creamy.',
       'Pour into a rocks glass and crown with banana slices and crushed roasted peanuts.',
@@ -333,7 +382,12 @@ const SPECIFIC_RECIPES: Record<string, FoodRecipeDetails> = {
   },
   'berry-smoothie': {
     prepTimeMin: 4,
-    ingredients: ['1/2 cup blackberries & blueberries', '1/2 cup raspberries', '2 tbsp rolled oats & 1 tsp white chia seeds', '250ml cold oat milk or water'],
+    ingredients: [
+      { amount: 0.5, unit: 'cup', item: 'blackberries & blueberries' },
+      { amount: 0.5, unit: 'cup', item: 'fresh or frozen raspberries' },
+      { amount: 2, unit: 'tbsp', item: 'rolled oats & 1 tsp white chia seeds' },
+      { amount: 250, unit: 'ml', item: 'cold oat milk or water' },
+    ],
     instructions: [
       'Place mixed berries, oats, and chilled oat milk in a blender.',
       'Blend until deep violet and smooth, then scatter fresh berries and chia on top.',
@@ -341,7 +395,12 @@ const SPECIFIC_RECIPES: Record<string, FoodRecipeDetails> = {
   },
   'mango-protein-shake': {
     prepTimeMin: 4,
-    ingredients: ['1 cup ripe Alphonso mango cubes', '150g plain strained Greek yogurt', '1/2 scoop vanilla whey isolate', '150ml cold water & fresh mint'],
+    ingredients: [
+      { amount: 1, unit: 'cup', item: 'ripe Alphonso mango cubes' },
+      { amount: 150, unit: 'g', item: 'plain strained Greek yogurt' },
+      { amount: 0.5, unit: 'scoop', item: 'vanilla whey isolate' },
+      { amount: 150, unit: 'ml', item: 'cold water & fresh mint' },
+    ],
     instructions: [
       'Blend chilled mango cubes, thick Greek yogurt, vanilla whey, and water until velvety golden.',
       'Serve over ice topped with fresh diced mango and mint leaves.',
@@ -349,7 +408,12 @@ const SPECIFIC_RECIPES: Record<string, FoodRecipeDetails> = {
   },
   'green-smoothie': {
     prepTimeMin: 4,
-    ingredients: ['1 large handful baby spinach', '1 crisp green apple, cored & sliced', '1/4 ripe avocado & 1/3 cucumber', '250ml chilled coconut water & lime juice'],
+    ingredients: [
+      { amount: 40, unit: 'g', item: 'fresh baby spinach leaves' },
+      { amount: 1, unit: '', item: 'crisp green apple, cored & sliced' },
+      { amount: 0.25, unit: '', item: 'ripe avocado & 1/3 cucumber' },
+      { amount: 250, unit: 'ml', item: 'chilled coconut water & lime juice' },
+    ],
     instructions: [
       'Blend spinach, green apple, cucumber, avocado, and cold coconut water until bright emerald.',
       'Serve chilled immediately garnished with crisp green apple slices.',
@@ -357,7 +421,11 @@ const SPECIFIC_RECIPES: Record<string, FoodRecipeDetails> = {
   },
   'whey-shake': {
     prepTimeMin: 2,
-    ingredients: ['1 scoop pure Madagascar vanilla whey isolate', '300ml ice-cold filtered water or almond milk', 'Pinch of sea salt & cracked ice'],
+    ingredients: [
+      { amount: 1, unit: 'scoop', item: 'pure Madagascar vanilla whey isolate' },
+      { amount: 300, unit: 'ml', item: 'ice-cold filtered water or oat milk' },
+      { amount: null, unit: '', item: 'Pinch of sea salt & cracked ice', scalable: false },
+    ],
     instructions: [
       'Shake or blend vanilla whey isolate vigorously with ice-cold liquid for 20 seconds.',
       'Pour over chilled glass immediately after training for rapid absorption.',
@@ -365,18 +433,121 @@ const SPECIFIC_RECIPES: Record<string, FoodRecipeDetails> = {
   },
   'plant-protein-shake': {
     prepTimeMin: 3,
-    ingredients: ['1 scoop organic pea & cacao plant protein', '250ml unsweetened oat milk', '1 tsp hemp hearts & 1 tsp raw cacao nibs', 'Ice cubes'],
+    ingredients: [
+      { amount: 1, unit: 'scoop', item: 'organic pea & cacao plant protein' },
+      { amount: 250, unit: 'ml', item: 'unsweetened oat milk' },
+      { amount: 1, unit: 'tsp', item: 'hemp hearts & raw cacao nibs' },
+      { amount: null, unit: '', item: 'Ice cubes', scalable: false },
+    ],
     instructions: [
       'Blend oat milk, plant protein, and ice for 30 seconds until smooth and airy.',
       'Pour into a chilled glass and finish with hemp seeds and cacao nibs.',
     ],
   },
+  'egg-bhurji-roti': {
+    prepTimeMin: 12,
+    ingredients: [
+      { amount: 3, unit: '', item: 'whole pasture eggs, whisked' },
+      { amount: 2, unit: 'medium', item: 'whole-grain phulka rotis' },
+      { amount: 0.5, unit: 'cup', item: 'diced red onion, tomato & green chili' },
+      { amount: 1, unit: 'tsp', item: 'cold-pressed mustard oil, turmeric & coriander' },
+    ],
+    instructions: [
+      'Sauté chopped onion, tomato, turmeric, and green chili in 1 tsp mustard oil for 3 minutes.',
+      'Pour in whisked eggs and scramble gently over medium-low heat until soft and fluffy.',
+      'Finish with chopped fresh coriander and serve warm with 2 multigrain rotis.',
+    ],
+  },
+  'paneer-bhurji-bowl': {
+    prepTimeMin: 12,
+    ingredients: [
+      { amount: 130, unit: 'g', item: 'crumbled medium-fat cottage cheese (paneer)' },
+      { amount: 7, unit: 'g', item: 'ghee or cold-pressed mustard oil (~1.5 tsp)' },
+      { amount: 100, unit: 'g', item: 'diced bell peppers, onions & tomatoes' },
+      { amount: 1, unit: 'tsp', item: 'cumin, turmeric & crushed ginger' },
+      { amount: null, unit: '', item: 'Fresh coriander & lemon wedge', scalable: false },
+    ],
+    instructions: [
+      'Warm ghee/oil over medium heat, temper cumin seeds, and sauté ginger, onions, tomatoes, and bell peppers until tender.',
+      'Fold in crumbled paneer and turmeric, tossing gently for 3 minutes without overcooking.',
+      'Garnish with fresh coriander and squeeze fresh lemon juice before serving.',
+    ],
+  },
+  'soya-tikka-saag': {
+    prepTimeMin: 18,
+    ingredients: [
+      { amount: 65, unit: 'g', item: 'dry high-protein soya chunks, hydrated & squeezed' },
+      { amount: 15, unit: 'g', item: 'cold-pressed mustard or olive oil (~1 tbsp)' },
+      { amount: 200, unit: 'g', item: 'blanched baby spinach, onion & tomato puree' },
+      { amount: 1, unit: 'tsp', item: 'ginger-garlic paste, cumin & garam masala' },
+      { amount: null, unit: '', item: 'Fresh mint coriander chutney & lemon', scalable: false },
+    ],
+    instructions: [
+      'Marinate hydrated soya chunks with ginger-garlic, roasted cumin, chili, and oil, then pan-char until crisp.',
+      'Simmer spiced baby spinach puree gently for 5 minutes with a pinch of garam masala.',
+      'Serve charred soya tikka beside emerald palak saag with fresh mint chutney.',
+    ],
+  },
+  'rajma-quinoa-bowl': {
+    prepTimeMin: 18,
+    ingredients: [
+      { amount: 1, unit: 'cup', item: 'cooked red kidney beans (rajma)' },
+      { amount: 0.75, unit: 'cup', item: 'steamed tri-color quinoa' },
+      { amount: 0.5, unit: 'cup', item: 'spiced tomato onion masala & cumin' },
+      { amount: 100, unit: 'g', item: 'crisp cucumber tomato kachumber salad' },
+    ],
+    instructions: [
+      'Simmer cooked rajma in spiced onion-tomato masala with cumin and coriander for 8 minutes.',
+      'Serve warm over steamed quinoa alongside fresh cucumber-tomato kachumber.',
+    ],
+  },
+  'fish-tikka-kachumber': {
+    prepTimeMin: 16,
+    ingredients: [
+      { amount: 190, unit: 'g', item: 'firm white fish fillets, cubed' },
+      { amount: 15, unit: 'g', item: 'cold-pressed mustard oil (~1 tbsp)' },
+      { amount: 8, unit: 'g', item: 'roasted besan, ajwain, turmeric & Kashmiri chili rub' },
+      { amount: 130, unit: 'g', item: 'diced cucumber, tomato & red onion kachumber' },
+      { amount: null, unit: '', item: 'Fresh coriander & lime wedges', scalable: false },
+    ],
+    instructions: [
+      'Marinate fish cubes in mustard oil, roasted besan, ginger-garlic, ajwain, turmeric, and lime juice for 10 minutes.',
+      'Grill or air-fry on skewers for 6–8 minutes until lightly charred and flaky.',
+      'Serve hot alongside crisp lemon kachumber salad.',
+    ],
+  },
+  'sattu-protein-cooler': {
+    prepTimeMin: 3,
+    ingredients: [
+      { amount: 90, unit: 'g', item: 'roasted Bengal gram flour (sattu)' },
+      { amount: 350, unit: 'ml', item: 'ice-cold filtered water' },
+      { amount: 0.5, unit: '', item: 'squeezed fresh lemon & crushed mint leaves' },
+      { amount: 0.25, unit: 'tsp', item: 'roasted cumin powder & black salt' },
+    ],
+    instructions: [
+      'Whisk 90g roasted sattu gradually into cold water until completely lump-free and frothy.',
+      'Stir in fresh lemon juice, roasted cumin, black salt, and crushed mint over ice.',
+    ],
+  },
 };
 
-export function getFoodRecipeDetails(item: Food | Meal): FoodRecipeDetails {
+export function getFoodRecipeDetails(item: Food | Meal, portion?: number): FoodRecipeDetails {
+  const effectivePortion =
+    typeof portion === 'number' && Number.isFinite(portion) && portion > 0
+      ? portion
+      : 'quantity' in item && typeof item.quantity === 'number' && Number.isFinite(item.quantity) && item.quantity > 0
+      ? item.quantity
+      : 1;
+
   const key = 'id' in item ? item.id : (item.food_id ?? '');
   if (key && SPECIFIC_RECIPES[key]) {
-    return SPECIFIC_RECIPES[key];
+    const spec = SPECIFIC_RECIPES[key];
+    return {
+      prepTimeMin: spec.prepTimeMin,
+      structuredIngredients: spec.ingredients,
+      ingredients: spec.ingredients.map(ing => formatIngredientLine(ing, effectivePortion)),
+      instructions: spec.instructions,
+    };
   }
 
   const name = item.name;
@@ -384,19 +555,31 @@ export function getFoodRecipeDetails(item: Food | Meal): FoodRecipeDetails {
   if (ingredientsFromMeal) {
     return {
       prepTimeMin: 12,
-      ingredients: ingredientsFromMeal,
+      ingredients:
+        effectivePortion !== 1
+          ? [`Portion scale: ${effectivePortion}× standard recipe`, ...ingredientsFromMeal]
+          : ingredientsFromMeal,
       instructions: [
-        `Prepare and portion ${name} according to your serving target.`,
+        `Prepare and portion ${name} according to your serving target (${effectivePortion}×).`,
         'Combine fresh ingredients cleanly and season to taste without excess oil.',
       ],
     };
   }
 
+  const baseGrams = 'serving_grams' in item && item.serving_grams > 0 ? Math.round(item.serving_grams * effectivePortion) : null;
+  const portionPrefix =
+    baseGrams !== null
+      ? `${baseGrams}g portion (${effectivePortion}×) — `
+      : effectivePortion !== 1
+      ? `${effectivePortion}× serving — `
+      : '';
+
   const cat = 'category' in item ? item.category : item.image_query;
   if (cat === 'protein_shakes' || cat === 'fruits_smoothies') {
+    const liquidMl = Math.round(250 * effectivePortion);
     return {
       prepTimeMin: 4,
-      ingredients: [item.description, 'Cold filtered water or unsweetened milk', 'Ice cubes'],
+      ingredients: [`${portionPrefix}${item.description}`, `${liquidMl}ml cold filtered water or unsweetened milk`, 'Ice cubes'],
       instructions: [
         `Add all ingredients for ${name} into a blender with a handful of ice.`,
         'Blend for 20–30 seconds until smooth and serve chilled immediately.',
@@ -406,17 +589,18 @@ export function getFoodRecipeDetails(item: Food | Meal): FoodRecipeDetails {
   if (cat === 'healthy_snacks' || cat === 'healthy_desserts') {
     return {
       prepTimeMin: 5,
-      ingredients: [item.description, 'Pinch of sea salt or cinnamon (optional)'],
+      ingredients: [`${portionPrefix}${item.description}`, 'Pinch of sea salt or cinnamon (optional)'],
       instructions: [
-        `Measure a balanced portion of ${name} (${'serving_label' in item ? item.serving_label : item.serving_size ?? '1 serving'}).`,
+        `Measure a balanced portion of ${name} (${'serving_label' in item ? item.serving_label : item.serving_size ?? '1 serving'}, ${effectivePortion}×).`,
         'Plate cleanly and pair with a glass of water for steady satiety.',
       ],
     };
   }
 
+  const oilTsp = formatScaledAmount(1 * effectivePortion, 'tsp');
   return {
     prepTimeMin: 15,
-    ingredients: [item.description, 'Fresh herbs, lemon or spices to taste', '1 tsp cold-pressed olive or mustard oil'],
+    ingredients: [`${portionPrefix}${item.description}`, 'Fresh herbs, lemon or spices to taste', `${oilTsp} cold-pressed olive or mustard oil`],
     instructions: [
       `Prep fresh produce and lean protein components for ${name}.`,
       'Cook gently over medium heat to preserve nutrients and texture.',

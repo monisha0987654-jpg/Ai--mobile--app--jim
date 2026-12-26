@@ -1,22 +1,20 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Award,
   BatteryCharging,
-  Building2,
   Camera,
   Check,
   CheckCircle2,
   Copy,
   Cpu,
   IndianRupee,
-  Lock,
   Play,
   Send,
   ShieldCheck,
   Sparkles,
+  Target,
   TrendingUp,
-  UserCheck,
   Users,
   Utensils,
 } from 'lucide-react';
@@ -30,18 +28,37 @@ import type {
   Workout,
   WorkoutLog,
 } from '@/types/database';
-import type { FitnessCircleState, FormAnalysisRecord } from '@/lib/storage';
+import type {
+  ContinuousValidationReport,
+  NutritionalValidationReport,
+  ProfessionalReviewItem,
+  SafetyScreeningEvaluation,
+  SafetyScreeningProfile,
+} from '@/types/safety';
+import type {
+  FitnessCircleState,
+  FormAnalysisRecord,
+  PersonalRecord,
+  WearableMetric,
+  WeeklyAiReport,
+} from '@/lib/storage';
 import type { MealSlot } from '@/lib/food-catalog';
 import type { ExerciseVideoAdminRecord } from '@/lib/exercise-database';
+import { authenticatedFetch } from '@/lib/firebase';
+import type { TransformationDnaProfile } from '@/lib/transformation-dna';
 import { foodToMeal } from '@/lib/nutrition-data';
 import { getFoodImage } from '@/lib/fuel-recipes';
+import {
+  buildDefaultSafetyScreening,
+  evaluateSafetyScreening,
+} from '@/lib/safety-screening';
 import {
   buildRecoveryIntelligence,
   computeAdaptiveEngine,
   computeGoalPrediction,
+  computeWeeklyFitnessTelemetry,
   evaluateGlobalMissions,
   getBudgetFoodRecommendations,
-  getCorporateAggregateAnalytics,
 } from '@/lib/intelligence-engine';
 import workoutStageImg from '@/assets/images/phoenix_workout_stage_1795371734309.jpg';
 import progressStudioImg from '@/assets/images/phoenix_progress_studio_1795371733369.jpg';
@@ -49,7 +66,9 @@ import { MediaFrame } from '@/components/MediaFrame';
 import { DepthCard, DepthRing3D } from '@/components/Phoenix3D';
 import { FitnessTwin3D } from '@/components/FitnessTwin3D';
 import { FormGuardianPanel } from '@/components/FormGuardianPanel';
+import { SafetyGovernanceStudio } from '@/components/SafetyGovernanceStudio';
 import { SmartPlatePanel } from '@/components/SmartPlatePanel';
+import { WeeklyReportCard } from '@/components/WeeklyReportCard';
 import { WorkoutPlayerModal } from '@/components/WorkoutPlayerModal';
 
 export type LabModuleKey =
@@ -62,7 +81,8 @@ export type LabModuleKey =
   | 'adaptive_engine'
   | 'budget_nutrition'
   | 'social_circles'
-  | 'corporate_wellness';
+  | 'weekly_report'
+  | 'safety_governance';
 
 interface IntelligenceLabViewProps {
   profile: Profile;
@@ -70,13 +90,25 @@ interface IntelligenceLabViewProps {
   workoutLogs: WorkoutLog[];
   recoveryHistory: RecoveryCheckin[];
   nutritionLog: NutritionLog;
+  nutritionLogsByDate?: Record<string, NutritionLog>;
   progressEntries: ProgressEntry[];
+  personalRecords?: PersonalRecord[];
+  latestWeeklyReport?: WeeklyAiReport | null;
   memories: CoachMemory[];
   joinedMissionIds: string[];
   formSessions: FormAnalysisRecord[];
   circleState: FitnessCircleState;
-  corporateConsentOptIn: boolean;
   videoAdminRecords?: Record<string, ExerciseVideoAdminRecord>;
+  safetyScreening?: SafetyScreeningProfile;
+  safetyEvaluation?: SafetyScreeningEvaluation;
+  professionalReviews?: ProfessionalReviewItem[];
+  todaysValidation?: ContinuousValidationReport | null;
+  nutritionReport?: NutritionalValidationReport | null;
+  wearableMetrics?: WearableMetric[];
+  transformationDna?: TransformationDnaProfile;
+  openSafetyGovernanceTick?: number;
+  onOpenSafetyScreening?: () => void;
+  onUpdateProfessionalReview?: (next: ProfessionalReviewItem) => void;
   onLogWorkout: (
     workout: Workout,
     completedExercises: string[],
@@ -88,8 +120,9 @@ interface IntelligenceLabViewProps {
   onToggleMission: (missionId: string) => void;
   onSaveFormSession: (record: FormAnalysisRecord) => void;
   onUpdateCircleState: (next: FitnessCircleState) => void;
-  onToggleCorporateConsent: () => void;
+  onSaveWeeklyReport?: (report: WeeklyAiReport) => void;
   onOpenRecoveryModal: () => void;
+  onJumpToArchitect?: () => void;
 }
 
 const LAB_MODULES: {
@@ -169,16 +202,24 @@ const LAB_MODULES: {
     index: '09',
     title: 'Social Circles',
     subtitle: 'Private accountability groups & streak notes',
-    badgeText: 'Local + Preview',
+    badgeText: 'Accountability',
     icon: <Users className="h-4 w-4" />,
   },
   {
-    key: 'corporate_wellness',
+    key: 'weekly_report',
     index: '10',
-    title: 'Corporate Wellness',
-    subtitle: 'K-anonymity HR cohort analytics & consent',
-    badgeText: 'Privacy Guarded',
-    icon: <Building2 className="h-4 w-4" />,
+    title: 'Weekly AI Report',
+    subtitle: 'Consistency, PRs & nutrition adherence brief',
+    badgeText: 'Gemini Report',
+    icon: <Sparkles className="h-4 w-4" />,
+  },
+  {
+    key: 'safety_governance',
+    index: '11',
+    title: 'Clinical Safety & Evidence',
+    subtitle: 'PAR-Q+, citations & safety validation',
+    badgeText: 'Validation',
+    icon: <ShieldCheck className="h-4 w-4" />,
   },
 ];
 
@@ -188,24 +229,46 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
   workoutLogs,
   recoveryHistory,
   nutritionLog,
+  nutritionLogsByDate = {},
   progressEntries,
+  personalRecords = [],
+  latestWeeklyReport = null,
   memories,
   joinedMissionIds,
   formSessions,
   circleState,
-  corporateConsentOptIn,
   videoAdminRecords = {},
+  safetyScreening,
+  safetyEvaluation,
+  professionalReviews = [],
+  todaysValidation = null,
+  nutritionReport = null,
+  wearableMetrics = [],
+  transformationDna,
+  openSafetyGovernanceTick = 0,
+  onOpenSafetyScreening,
+  onUpdateProfessionalReview,
   onLogWorkout,
   onLogAnalyzedMeal,
   onApplyBudgetDayPlan,
   onToggleMission,
   onSaveFormSession,
   onUpdateCircleState,
-  onToggleCorporateConsent,
+  onSaveWeeklyReport,
   onOpenRecoveryModal,
+  onJumpToArchitect,
 }) => {
   const [activeModule, setActiveModule] = useState<LabModuleKey>('fitness_twin');
   const [launchedWorkout, setLaunchedWorkout] = useState<Workout | null>(null);
+  const [dnaBriefLoading, setDnaBriefLoading] = useState(false);
+  const [dnaBriefText, setDnaBriefText] = useState<string | null>(null);
+  const [dnaBriefError, setDnaBriefError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (openSafetyGovernanceTick > 0) {
+      setActiveModule('safety_governance');
+    }
+  }, [openSafetyGovernanceTick]);
 
   // Goal Predictor simulator state
   const [simWorkoutsPerWeek, setSimWorkoutsPerWeek] = useState(profile.training_days_per_week || 4);
@@ -219,17 +282,43 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
   const [circleDraft, setCircleDraft] = useState('');
   const [inviteCopied, setInviteCopied] = useState(false);
 
-  // Corporate Wellness RBAC simulation view toggle (strictly aggregate only!)
-  const [corpViewMode, setCorpViewMode] = useState<'employee' | 'hr_aggregate'>('employee');
+  const effectiveScreening = useMemo(
+    () => safetyScreening ?? buildDefaultSafetyScreening(),
+    [safetyScreening],
+  );
+  const effectiveEvaluation = useMemo(
+    () => safetyEvaluation ?? evaluateSafetyScreening(effectiveScreening, profile),
+    [safetyEvaluation, effectiveScreening, profile],
+  );
 
   const latestRecovery = recoveryHistory[0] ?? null;
   const recoveryReport = useMemo(
-    () => buildRecoveryIntelligence(profile, latestRecovery, workoutLogs),
-    [profile, latestRecovery, workoutLogs],
+    () => buildRecoveryIntelligence(profile, latestRecovery, workoutLogs, wearableMetrics),
+    [profile, latestRecovery, workoutLogs, wearableMetrics],
+  );
+  const weeklyTelemetry = useMemo(
+    () =>
+      computeWeeklyFitnessTelemetry(
+        profile,
+        workoutLogs,
+        nutritionLogsByDate,
+        nutritionLog,
+        recoveryHistory,
+      ),
+    [profile, workoutLogs, nutritionLogsByDate, nutritionLog, recoveryHistory],
   );
   const adaptivePlan = useMemo(
-    () => computeAdaptiveEngine(workouts, profile, workoutLogs, latestRecovery, memories),
-    [workouts, profile, workoutLogs, latestRecovery, memories],
+    () =>
+      computeAdaptiveEngine(
+        workouts,
+        profile,
+        workoutLogs,
+        latestRecovery,
+        memories,
+        effectiveScreening,
+        wearableMetrics,
+      ),
+    [workouts, profile, workoutLogs, latestRecovery, memories, effectiveScreening, wearableMetrics],
   );
   const goalPrediction = useMemo(
     () =>
@@ -240,20 +329,31 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
         nutritionLog,
         simWorkoutsPerWeek,
         simAdherencePct,
+        effectiveScreening,
       ),
-    [profile, progressEntries, workoutLogs, nutritionLog, simWorkoutsPerWeek, simAdherencePct],
+    [
+      profile,
+      progressEntries,
+      workoutLogs,
+      nutritionLog,
+      simWorkoutsPerWeek,
+      simAdherencePct,
+      effectiveScreening,
+    ],
   );
   const missionsEval = useMemo(
     () => evaluateGlobalMissions(workoutLogs, nutritionLog, recoveryHistory),
     [workoutLogs, nutritionLog, recoveryHistory],
   );
   const budgetPlan = useMemo(
-    () => getBudgetFoodRecommendations(profile, dailyBudgetInr, 'all'),
-    [profile, dailyBudgetInr],
-  );
-  const corporateAnalytics = useMemo(
-    () => getCorporateAggregateAnalytics(corporateConsentOptIn, recoveryReport.overallScore),
-    [corporateConsentOptIn, recoveryReport.overallScore],
+    () =>
+      getBudgetFoodRecommendations(
+        profile,
+        dailyBudgetInr,
+        'all',
+        effectiveScreening.allergiesAndIntolerances,
+      ),
+    [profile, dailyBudgetInr, effectiveScreening.allergiesAndIntolerances],
   );
 
   const latestBodyFat = progressEntries[progressEntries.length - 1]?.body_fat_pct ?? null;
@@ -295,7 +395,7 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
   return (
     <div className="space-y-8">
       {/* Studio Header */}
-      <section className="relative overflow-hidden rounded-3xl border border-white/[0.08] bg-[#121318]">
+      <section className="phoenix-surface phoenix-aura-hero relative overflow-hidden rounded-3xl">
         <div className="relative min-h-[210px] w-full sm:min-h-[240px]">
           <MediaFrame
             src={workoutStageImg}
@@ -304,22 +404,34 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-r from-[#09090B] via-[#09090B]/85 to-[#09090B]/35"
+            className="absolute inset-0 bg-gradient-to-r from-[#07080B] via-[#07080B]/85 to-[#07080B]/35"
           />
           <div
             aria-hidden="true"
             className="phoenix-aura-hero pointer-events-none absolute inset-0"
           />
           <div className="relative z-10 flex min-h-[210px] flex-col justify-end p-6 sm:min-h-[240px] sm:p-8">
-            <p className="text-xs font-semibold text-[#F43F8E]">
+            <p className="text-xs font-semibold tracking-wider text-[#D6B98C]">
               AI GYM COACH — INTELLIGENCE LAB · 10 CONNECTED MODULES
             </p>
             <h1 className="mt-1.5 text-3xl font-extrabold tracking-tight text-[#FAF8F5] sm:text-4xl">
               Beyond Fitness Intelligence Studio
             </h1>
-            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#D1D5DB] sm:text-sm">
-              3D biometric twin modeling, camera posture review, meal photo vision analysis, adaptive periodization, Indian budget meal planning, and privacy-first analytics.
+            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#CBD5E1] sm:text-sm">
+              10 connected AI modules working off your live workout logs, meal tracker, readiness check-ins, and personal records — plus full 3D Physique Architecture.
             </p>
+            {onJumpToArchitect && (
+              <div className="mt-4">
+                <button
+                  type="button"
+                  onClick={onJumpToArchitect}
+                  className="inline-flex min-h-[42px] shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-[#D6B98C] to-[#B89768] px-4 text-xs font-bold text-[#07080B] shadow-lg shadow-[#D6B98C]/20 transition hover:brightness-105"
+                >
+                  <Target className="h-4 w-4" />
+                  <span>Open 3D AI Physique Architect</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -334,25 +446,25 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
                 key={mod.key}
                 type="button"
                 onClick={() => setActiveModule(mod.key)}
-                className={`flex min-h-[82px] flex-col justify-between rounded-2xl border p-3.5 text-left transition ${
+                className={`phoenix-surface phoenix-tilt-card flex min-h-[82px] flex-col justify-between rounded-2xl p-3.5 text-left transition ${
                   active
-                    ? 'border-[#E11D74] bg-gradient-to-br from-[#23101D] to-[#121318] text-white shadow-lg shadow-[#E11D74]/15'
-                    : 'border-white/[0.08] bg-[#121318] text-[#9CA3AF] hover:border-white/20 hover:text-[#FAF8F5]'
+                    ? 'border-[#D6B98C] bg-gradient-to-br from-[#181611] to-[#0D0F14] text-white shadow-lg shadow-black/40'
+                    : 'text-[#94A3B8] hover:border-white/20 hover:text-[#FAF8F5]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
                     className={`font-mono-tabular text-[11px] font-bold ${
-                      active ? 'text-[#F43F8E]' : 'text-[#6B7280]'
+                      active ? 'text-[#D6B98C]' : 'text-[#64748B]'
                     }`}
                   >
                     {mod.index} · {mod.badgeText}
                   </span>
-                  <span className={active ? 'text-[#F43F8E]' : 'text-[#6B7280]'}>{mod.icon}</span>
+                  <span className={active ? 'text-[#D6B98C]' : 'text-[#64748B]'}>{mod.icon}</span>
                 </div>
                 <div className="mt-2">
                   <div className="truncate text-xs font-bold text-[#FAF8F5]">{mod.title}</div>
-                  <div className="mt-0.5 truncate text-[11px] text-[#9CA3AF]">{mod.subtitle}</div>
+                  <div className="mt-0.5 truncate text-[11px] text-[#94A3B8]">{mod.subtitle}</div>
                 </div>
               </button>
             );
@@ -377,37 +489,37 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
 
             <div className="space-y-4 lg:col-span-4">
               <DepthCard className="rounded-3xl p-6">
-                <p className="text-xs font-semibold text-[#F43F8E]">Live Twin Biometrics</p>
+                <p className="text-xs font-semibold text-[#D6B98C]">Live Twin Biometrics</p>
                 <h2 className="mt-1 text-xl font-bold text-[#FAF8F5]">
                   {profile.name ?? 'Athlete'}’s 3D Twin
                 </h2>
-                <p className="mt-1 text-xs leading-relaxed text-[#9CA3AF]">
+                <p className="mt-1 text-xs leading-relaxed text-[#94A3B8]">
                   Every geometry proportion, readiness ring hue, and target projection responds directly to your saved measurements and training history.
                 </p>
 
                 <div className="font-mono-tabular mt-5 divide-y divide-white/[0.08] text-xs">
                   <div className="flex justify-between py-2.5">
-                    <span className="font-sans text-[#9CA3AF]">Current Weight</span>
+                    <span className="font-sans text-[#94A3B8]">Current Weight</span>
                     <span className="font-bold text-[#FAF8F5]">{latestWeight} kg</span>
                   </div>
                   <div className="flex justify-between py-2.5">
-                    <span className="font-sans text-[#9CA3AF]">Body Fat</span>
+                    <span className="font-sans text-[#94A3B8]">Body Fat</span>
                     <span className="font-bold text-[#FAF8F5]">
                       {latestBodyFat !== null ? `${latestBodyFat}%` : 'Not logged'}
                     </span>
                   </div>
                   <div className="flex justify-between py-2.5">
-                    <span className="font-sans text-[#9CA3AF]">Projected Target</span>
-                    <span className="font-bold text-[#F43F8E]">{goalPrediction.targetWeightKg} kg</span>
+                    <span className="font-sans text-[#94A3B8]">Projected Target</span>
+                    <span className="font-bold text-[#EAD7B7]">{goalPrediction.targetWeightKg} kg</span>
                   </div>
                   <div className="flex justify-between py-2.5">
-                    <span className="font-sans text-[#9CA3AF]">Readiness Plinth Aura</span>
+                    <span className="font-sans text-[#94A3B8]">Readiness Plinth Aura</span>
                     <span className="font-bold text-[#34D399]">{recoveryReport.overallScore}%</span>
                   </div>
                 </div>
               </DepthCard>
 
-              <div className="phoenix-surface rounded-3xl p-5 text-xs leading-relaxed text-[#9CA3AF]">
+              <div className="phoenix-surface rounded-3xl p-5 text-xs leading-relaxed text-[#94A3B8]">
                 <strong className="text-[#FAF8F5]">How it works:</strong> Uses real-time Three.js PBR rendering with studio reflections and parametric torso, core, and limb geometry scaling—zero external 3D asset files required.
               </div>
             </div>
@@ -425,6 +537,12 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
         {activeModule === 'smart_plate' && (
           <SmartPlatePanel
             dietaryPreference={profile.dietary_preference}
+            allergies={Array.from(
+              new Set([
+                ...(profile.food_preferences ?? []),
+                ...(safetyScreening?.allergiesAndIntolerances ?? []),
+              ]),
+            )}
             goal={profile.goal}
             onLogAnalyzedMeal={onLogAnalyzedMeal}
           />
@@ -435,7 +553,7 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
             <DepthCard className="rounded-3xl p-6 lg:col-span-5">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-xs font-semibold text-[#F43F8E]">
+                  <p className="text-xs font-semibold text-[#D6B98C]">
                     Recovery Intelligence · {recoveryReport.cnsStatus} State
                   </p>
                   <h2 className="mt-1 text-2xl font-extrabold text-[#FAF8F5]">
@@ -448,24 +566,24 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
                   strokeWidth={7}
                   valueText={`${recoveryReport.overallScore}%`}
                   label="Ready"
-                  accent={recoveryReport.cnsStatus === 'Peak' ? 'emerald' : 'magenta'}
+                  accent={recoveryReport.cnsStatus === 'Peak' ? 'emerald' : 'champagne'}
                 />
               </div>
 
-              <p className="mt-4 text-sm leading-relaxed text-[#D1D5DB]">
+              <p className="mt-4 text-sm leading-relaxed text-[#CBD5E1]">
                 {recoveryReport.prescriptionSummary}
               </p>
 
-              <div className="font-mono-tabular mt-5 grid grid-cols-2 gap-3 rounded-2xl border border-white/[0.08] bg-[#09090B]/70 p-4 text-xs">
+              <div className="font-mono-tabular mt-5 grid grid-cols-2 gap-3 rounded-2xl border border-white/[0.08] bg-[#07080B]/75 p-4 text-xs">
                 <div>
-                  <span className="font-sans text-[#9CA3AF]">7-Day Strain</span>
+                  <span className="font-sans text-[#94A3B8]">7-Day Strain</span>
                   <div className="mt-1 text-lg font-bold text-[#FAF8F5]">
                     {recoveryReport.acuteStrainMinutes7d} min
                   </div>
                 </div>
                 <div>
-                  <span className="font-sans text-[#9CA3AF]">Volume Multiplier</span>
-                  <div className="mt-1 text-lg font-bold text-[#F43F8E]">
+                  <span className="font-sans text-[#94A3B8]">Volume Multiplier</span>
+                  <div className="mt-1 text-lg font-bold text-[#EAD7B7]">
                     {recoveryReport.recommendedIntensityMultiplier.toFixed(2)}×
                   </div>
                 </div>
@@ -474,7 +592,7 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenRecoveryModal}
-                className="mt-5 min-h-[46px] w-full rounded-xl bg-gradient-to-r from-[#E11D74] to-[#BE185D] px-5 text-sm font-semibold text-white shadow-lg shadow-[#E11D74]/25"
+                className="mt-5 min-h-[46px] w-full rounded-xl bg-gradient-to-r from-[#10B981] to-[#059669] px-5 text-sm font-bold text-[#050608] shadow-lg shadow-[#10B981]/20 transition hover:brightness-105"
               >
                 Log Morning Check-In &amp; Mobility Flow
               </button>
@@ -482,19 +600,34 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
 
             <div className="phoenix-surface space-y-5 rounded-3xl p-6 lg:col-span-7">
               <div>
-                <p className="text-xs font-semibold text-[#F43F8E]">Today’s Recovery Protocol</p>
+                <p className="text-xs font-semibold text-[#D6B98C]">Today’s Recovery Protocol</p>
                 <h3 className="mt-1 text-xl font-bold text-[#FAF8F5]">
                   {recoveryReport.recommendedMobilityTitle}
                 </h3>
+              </div>
+
+              <div
+                className={`mt-4 rounded-2xl border p-4 text-xs ${
+                  weeklyTelemetry.restDayRecommended
+                    ? 'border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#FDE68A]'
+                    : 'border-[#34D399]/30 bg-[#34D399]/10 text-[#A7F3D0]'
+                }`}
+              >
+                <div className="font-bold">
+                  {weeklyTelemetry.restDayRecommended
+                    ? 'Rest Day / Active Deload Recommended'
+                    : 'Green Light for Scheduled Training'}
+                </div>
+                <p className="mt-1 opacity-90">{weeklyTelemetry.restDayReason}</p>
               </div>
 
               <div className="space-y-3">
                 {recoveryReport.protocolSteps.map((step, i) => (
                   <div
                     key={i}
-                    className="flex items-start gap-3 rounded-2xl border border-white/[0.06] bg-[#09090B]/70 p-4 text-sm text-[#D1D5DB]"
+                    className="flex items-start gap-3 rounded-2xl border border-white/[0.06] bg-[#07080B]/75 p-4 text-sm text-[#CBD5E1]"
                   >
-                    <span className="font-mono-tabular mt-0.5 text-xs font-bold text-[#F43F8E]">
+                    <span className="font-mono-tabular mt-0.5 text-xs font-bold text-[#D6B98C]">
                       {String(i + 1).padStart(2, '0')}
                     </span>
                     <span>{step}</span>
@@ -507,17 +640,17 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
 
         {activeModule === 'missions' && (
           <div className="space-y-6">
-            <div className="relative overflow-hidden rounded-3xl border border-white/[0.08] bg-[#121318]">
+            <div className="phoenix-surface phoenix-aura-hero relative overflow-hidden rounded-3xl">
               <div className="grid items-center md:grid-cols-12">
                 <div className="space-y-2 p-6 sm:p-8 md:col-span-7">
-                  <p className="text-xs font-semibold text-[#F43F8E]">
+                  <p className="text-xs font-semibold text-[#D6B98C]">
                     Global Fitness Missions · Tracked Live
                   </p>
                   <h2 className="text-2xl font-extrabold text-[#FAF8F5] sm:text-3xl">
                     {missionsEval.currentStreakDays} Active Training Days ·{' '}
                     {missionsEval.totalMinutesAllTime} min Total
                   </h2>
-                  <p className="text-xs leading-relaxed text-[#9CA3AF] sm:text-sm">
+                  <p className="text-xs leading-relaxed text-[#94A3B8] sm:text-sm">
                     Join missions below and progress automatically updates whenever you complete workouts, log nutrition, or check in recovery.
                   </p>
                 </div>
@@ -538,13 +671,13 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
                   <DepthCard key={mission.id} className="flex flex-col justify-between rounded-2xl p-5">
                     <div>
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold text-[#F43F8E]">{mission.category}</span>
+                        <span className="font-semibold text-[#D6B98C]">{mission.category}</span>
                         <span className="font-mono-tabular font-semibold text-[#FAF8F5]">
                           {mission.current} / {mission.target} {mission.unit}
                         </span>
                       </div>
                       <h3 className="mt-1.5 text-lg font-bold text-[#FAF8F5]">{mission.title}</h3>
-                      <p className="mt-1 text-xs leading-relaxed text-[#9CA3AF]">
+                      <p className="mt-1 text-xs leading-relaxed text-[#94A3B8]">
                         {mission.description}
                       </p>
 
@@ -553,7 +686,7 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
                           className={`h-full rounded-full transition-all duration-500 ${
                             unlocked
                               ? 'bg-[#34D399]'
-                              : 'bg-gradient-to-r from-[#E11D74] to-[#A855F7]'
+                              : 'bg-gradient-to-r from-[#D6B98C] to-[#10B981]'
                           }`}
                           style={{ width: `${pct}%` }}
                         />
@@ -561,16 +694,16 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
                     </div>
 
                     <div className="mt-4 flex items-center justify-between border-t border-white/[0.06] pt-3.5 text-xs">
-                      <span className="text-[#9CA3AF]">
+                      <span className="text-[#94A3B8]">
                         Emblem: <strong className="text-[#FAF8F5]">{mission.rewardTitle}</strong>
                       </span>
                       <button
                         type="button"
                         onClick={() => onToggleMission(mission.id)}
-                        className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-4 font-semibold whitespace-nowrap transition ${
+                        className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-4 font-bold transition ${
                           joined
                             ? 'border border-[#34D399]/50 bg-[#34D399]/15 text-[#34D399]'
-                            : 'bg-[#E11D74] text-white'
+                            : 'bg-[#D6B98C] text-[#07080B] hover:brightness-105'
                         }`}
                       >
                         {joined && <Check className="h-3.5 w-3.5" />}
@@ -588,11 +721,11 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
                   <h3 className="text-sm font-bold text-[#FAF8F5]">
                     Benchmark Consistency Standings
                   </h3>
-                  <p className="text-xs text-[#9CA3AF]">
+                  <p className="text-xs text-[#94A3B8]">
                     Sample club tier benchmarks shown for pacing alongside your live logged minutes; global multi-user rankings require a live leaderboard backend.
                   </p>
                 </div>
-                <span className="font-mono-tabular text-xs font-bold text-[#F43F8E]">
+                <span className="font-mono-tabular text-xs font-bold text-[#EAD7B7]">
                   Your Output: {missionsEval.totalMinutesAllTime} min
                 </span>
               </div>
@@ -603,30 +736,30 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
         {activeModule === 'goal_predictor' && (
           <div className="grid gap-6 lg:grid-cols-12">
             <DepthCard className="rounded-3xl p-6 lg:col-span-5">
-              <p className="text-xs font-semibold text-[#F43F8E]">{goalPrediction.confidenceLabel}</p>
+              <p className="text-xs font-semibold text-[#D6B98C]">{goalPrediction.confidenceLabel}</p>
               <h2 className="mt-1 text-2xl font-extrabold text-[#FAF8F5]">
                 Projected Target: {goalPrediction.projectedDateLabel}
               </h2>
-              <p className="mt-2 text-xs leading-relaxed text-[#9CA3AF]">
+              <p className="mt-2 text-xs leading-relaxed text-[#94A3B8]">
                 {goalPrediction.rationale}
               </p>
 
-              <div className="font-mono-tabular mt-5 grid grid-cols-3 divide-x divide-white/[0.08] rounded-2xl border border-white/[0.08] bg-[#09090B]/80 py-3.5 text-center text-xs">
+              <div className="font-mono-tabular mt-5 grid grid-cols-3 divide-x divide-white/[0.08] rounded-2xl border border-white/[0.08] bg-[#07080B]/80 py-3.5 text-center text-xs">
                 <div>
-                  <div className="font-sans text-[11px] text-[#9CA3AF]">Current</div>
+                  <div className="font-sans text-[11px] text-[#94A3B8]">Current</div>
                   <div className="mt-1 font-bold text-[#FAF8F5]">
                     {goalPrediction.currentWeightKg} kg
                   </div>
                 </div>
                 <div>
-                  <div className="font-sans text-[11px] text-[#9CA3AF]">Goal</div>
+                  <div className="font-sans text-[11px] text-[#94A3B8]">Goal</div>
                   <div className="mt-1 font-bold text-[#34D399]">
                     {goalPrediction.targetWeightKg} kg
                   </div>
                 </div>
                 <div>
-                  <div className="font-sans text-[11px] text-[#9CA3AF]">Timeline</div>
-                  <div className="mt-1 font-bold text-[#F43F8E]">
+                  <div className="font-sans text-[11px] text-[#94A3B8]">Timeline</div>
+                  <div className="mt-1 font-bold text-[#EAD7B7]">
                     {goalPrediction.estimatedWeeks} wks
                   </div>
                 </div>
@@ -635,17 +768,17 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
 
             <div className="phoenix-surface space-y-5 rounded-3xl p-6 lg:col-span-7">
               <div>
-                <p className="text-xs font-semibold text-[#F43F8E]">What-If Adherence Simulator</p>
+                <p className="text-xs font-semibold text-[#D6B98C]">What-If Adherence Simulator</p>
                 <h3 className="mt-1 text-lg font-bold text-[#FAF8F5]">
                   Adjust weekly consistency to forecast impact
                 </h3>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="rounded-2xl border border-white/[0.08] bg-[#09090B]/70 p-4">
+                <div className="rounded-2xl border border-white/[0.08] bg-[#07080B]/75 p-4">
                   <div className="flex justify-between text-xs">
                     <span className="font-semibold text-[#FAF8F5]">Weekly Sessions</span>
-                    <span className="font-mono-tabular font-bold text-[#F43F8E]">
+                    <span className="font-mono-tabular font-bold text-[#EAD7B7]">
                       {simWorkoutsPerWeek} / week
                     </span>
                   </div>
@@ -655,11 +788,11 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
                     max={6}
                     value={simWorkoutsPerWeek}
                     onChange={e => setSimWorkoutsPerWeek(Number(e.target.value))}
-                    className="mt-3 w-full accent-[#E11D74]"
+                    className="mt-3 w-full accent-[#D6B98C]"
                   />
                 </div>
 
-                <div className="rounded-2xl border border-white/[0.08] bg-[#09090B]/70 p-4">
+                <div className="rounded-2xl border border-white/[0.08] bg-[#07080B]/75 p-4">
                   <div className="flex justify-between text-xs">
                     <span className="font-semibold text-[#FAF8F5]">Calorie &amp; Protein Adherence</span>
                     <span className="font-mono-tabular font-bold text-[#34D399]">
@@ -678,8 +811,8 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#09090B]/70 px-4 py-3 text-xs">
-                <span className="text-[#9CA3AF]">Projected Sustainable Weekly Pace</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#07080B]/75 px-4 py-3 text-xs">
+                <span className="text-[#94A3B8]">Projected Sustainable Weekly Pace</span>
                 <span className="font-mono-tabular font-bold text-[#FAF8F5]">
                   {profile.goal === 'muscle_gain' ? '+' : ''}
                   {goalPrediction.weeklyRateKg} kg / week
@@ -693,28 +826,103 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
           <div className="space-y-5">
             <div className="phoenix-surface flex flex-col justify-between gap-4 rounded-3xl p-6 sm:flex-row sm:items-center">
               <div className="max-w-2xl">
-                <p className="text-xs font-semibold text-[#F43F8E]">{adaptivePlan.modeLabel}</p>
+                <p className="text-xs font-semibold text-[#D6B98C]">{adaptivePlan.modeLabel}</p>
                 <h2 className="mt-1 text-2xl font-bold text-[#FAF8F5]">
                   Adaptive Workout Periodization Engine
                 </h2>
-                <p className="mt-1 text-xs leading-relaxed text-[#9CA3AF]">
+                <p className="mt-1 text-xs leading-relaxed text-[#94A3B8]">
                   {adaptivePlan.summary}
                 </p>
               </div>
-              <div className="font-mono-tabular shrink-0 rounded-2xl border border-white/[0.08] bg-[#09090B]/75 px-4 py-3 text-xs">
-                <div className="text-[#9CA3AF]">Active Calibration</div>
+              <div className="font-mono-tabular shrink-0 rounded-2xl border border-white/[0.08] bg-[#07080B]/75 px-4 py-3 text-xs">
+                <div className="text-[#94A3B8]">Active Calibration</div>
                 <div className="mt-0.5 font-bold text-[#FAF8F5]">
                   {adaptivePlan.setAdjustmentLabel}
                 </div>
               </div>
             </div>
 
+            {transformationDna && (
+              <div className="phoenix-surface space-y-3 rounded-3xl p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold text-[#34D399]">
+                      Transformation DNA · {transformationDna.adaptivePhase} ({transformationDna.compositeScore}%)
+                    </p>
+                    <h3 className="mt-0.5 text-base font-bold text-[#FAF8F5]">
+                      Server-Protected Executive Intelligence Brief
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={dnaBriefLoading}
+                    onClick={async () => {
+                      setDnaBriefLoading(true);
+                      setDnaBriefError(null);
+                      try {
+                        const res = await authenticatedFetch('/api/intelligence/dna-brief', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            dnaSnapshot: {
+                              athleteName: profile.name ?? 'Athlete',
+                              goal: profile.goal,
+                              fitnessLevel: profile.fitness_level,
+                              adaptivePhase: transformationDna.adaptivePhase,
+                              compositeScore: transformationDna.compositeScore,
+                              trainingConsistencyPct: transformationDna.trainingConsistencyPct7d,
+                              missedWorkouts7d: transformationDna.scheduleRebalance.missedWorkouts7d,
+                              recoveryReadinessScore: transformationDna.recoveryReadinessScore,
+                              restingHrBpm: transformationDna.wearableSignal.latestRestingHrBpm,
+                              restingHrDeltaBpm: transformationDna.wearableSignal.deltaFromBaselineBpm,
+                              nutritionAdherencePct: transformationDna.nutritionAdherencePct7d,
+                              proteinAdherencePct: transformationDna.proteinAdherencePctToday,
+                              masteredExercisesCount: transformationDna.masteredExercisesCount,
+                              totalExercisesCount: transformationDna.totalLibraryExercises,
+                              safetyTier: effectiveEvaluation.tier,
+                              blocksUnrestrictedTraining: effectiveEvaluation.blocksUnrestrictedTraining,
+                              topStrengthPrs: transformationDna.topStrengthPrs,
+                              fatiguedMuscles: transformationDna.fatiguedMuscles,
+                            },
+                          }),
+                        });
+                        const data = (await res.json()) as { brief?: string; error?: string };
+                        if (!res.ok || !data.brief) {
+                          throw new Error(data.error || 'Could not generate executive brief.');
+                        }
+                        setDnaBriefText(data.brief);
+                      } catch (err) {
+                        setDnaBriefError(
+                          err instanceof Error ? err.message : 'Unable to reach Intelligence endpoint.',
+                        );
+                      } finally {
+                        setDnaBriefLoading(false);
+                      }
+                    }}
+                    className="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-xl bg-gradient-to-r from-[#D6B98C] to-[#B89768] px-4 text-xs font-bold text-[#07080B] whitespace-nowrap disabled:opacity-60"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>{dnaBriefLoading ? 'Synthesizing...' : 'Generate DNA Brief'}</span>
+                  </button>
+                </div>
+
+                {dnaBriefError && (
+                  <p className="text-xs text-[#FCA5A5]">{dnaBriefError}</p>
+                )}
+                {dnaBriefText && (
+                  <div className="whitespace-pre-line rounded-2xl border border-[#D6B98C]/30 bg-[#07080B]/75 p-4 text-xs leading-relaxed text-[#E2E8F0]">
+                    {dnaBriefText}
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="grid gap-4 md:grid-cols-2">
               {adaptivePlan.adaptedWorkouts.slice(0, 4).map(({ adapted, matchScore, appliedNote }) => (
                 <DepthCard key={adapted.id} className="flex flex-col justify-between rounded-2xl p-5">
                   <div>
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold capitalize text-[#F43F8E]">
+                      <span className="font-semibold capitalize text-[#D6B98C]">
                         {adapted.type} · {adapted.difficulty} · {adapted.location}
                       </span>
                       <span className="font-mono-tabular font-semibold text-[#34D399]">
@@ -722,13 +930,13 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
                       </span>
                     </div>
                     <h3 className="mt-1.5 text-lg font-bold text-[#FAF8F5]">{adapted.name}</h3>
-                    <p className="mt-1 text-xs text-[#9CA3AF]">{appliedNote}</p>
+                    <p className="mt-1 text-xs text-[#94A3B8]">{appliedNote}</p>
 
-                    <div className="font-mono-tabular mt-3 space-y-1.5 border-t border-white/[0.06] pt-3 text-xs text-[#D1D5DB]">
+                    <div className="font-mono-tabular mt-3 space-y-1.5 border-t border-white/[0.06] pt-3 text-xs text-[#CBD5E1]">
                       {adapted.exercises.slice(0, 3).map((ex, i) => (
                         <div key={i} className="flex justify-between">
                           <span className="truncate font-sans">{ex.name}</span>
-                          <span className="shrink-0 text-[#9CA3AF]">
+                          <span className="shrink-0 text-[#94A3B8]">
                             {ex.sets} × {ex.reps}
                           </span>
                         </div>
@@ -739,7 +947,7 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setLaunchedWorkout(adapted)}
-                    className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#E11D74] to-[#BE185D] px-4 text-xs font-semibold text-white"
+                    className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#10B981] to-[#059669] px-4 text-xs font-bold text-[#050608] shadow-lg shadow-[#10B981]/20 transition hover:brightness-105"
                   >
                     <Play className="h-3.5 w-3.5 fill-current" />
                     <span>Launch Adapted Session</span>
@@ -754,13 +962,13 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
           <div className="space-y-6">
             <div className="phoenix-surface flex flex-col justify-between gap-4 rounded-3xl p-6 lg:flex-row lg:items-center">
               <div>
-                <p className="text-xs font-semibold text-[#F43F8E]">
+                <p className="text-xs font-semibold text-[#D6B98C]">
                   Indian High-Protein Value Optimizer · {profile.dietary_preference.replace('_', ' ')}
                 </p>
                 <h2 className="mt-1 text-2xl font-bold text-[#FAF8F5]">
                   Budget Nutrition AI (₹/day Optimizer)
                 </h2>
-                <p className="mt-1 text-xs text-[#9CA3AF]">
+                <p className="mt-1 text-xs text-[#94A3B8]">
                   Built from whole Indian staples (moong chilla, soya chunks, paneer, egg whites, poha, dal chawal) ranked by protein grams per rupee.
                 </p>
               </div>
@@ -771,10 +979,10 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
                     key={budget}
                     type="button"
                     onClick={() => setDailyBudgetInr(budget)}
-                    className={`min-h-[42px] rounded-xl border px-4 font-mono-tabular text-xs font-bold whitespace-nowrap transition ${
+                    className={`min-h-[42px] shrink-0 whitespace-nowrap rounded-xl border px-4 font-mono-tabular text-xs font-bold transition ${
                       dailyBudgetInr === budget
-                        ? 'border-[#E11D74] bg-[#E11D74] text-white'
-                        : 'border-white/10 bg-[#09090B] text-[#9CA3AF] hover:text-white'
+                        ? 'border-[#D6B98C] bg-[#D6B98C] text-[#07080B]'
+                        : 'border-white/10 bg-[#07080B] text-[#94A3B8] hover:text-white'
                     }`}
                   >
                     ₹{budget} / day
@@ -785,7 +993,7 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
 
             <div className="phoenix-surface space-y-5 rounded-3xl p-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="font-mono-tabular text-xs text-[#D1D5DB]">
+                <div className="font-mono-tabular text-xs text-[#CBD5E1]">
                   Suggested 4-Meal Plan:{' '}
                   <strong className="text-[#FAF8F5]">₹{budgetPlan.totalDayCostInr} total</strong> ·{' '}
                   <strong className="text-[#34D399]">{Math.round(budgetPlan.totalDayProteinG)}g protein</strong> ·{' '}
@@ -795,7 +1003,7 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
                 <button
                   type="button"
                   onClick={handleApplyFullBudgetPlan}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#E11D74] to-[#BE185D] px-5 text-xs font-semibold text-white whitespace-nowrap shadow-lg shadow-[#E11D74]/20"
+                  className="inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-[#10B981] to-[#059669] px-5 text-xs font-bold text-[#050608] shadow-lg shadow-[#10B981]/20 transition hover:brightness-105"
                 >
                   {budgetApplied ? (
                     <>
@@ -815,7 +1023,7 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
                 {budgetPlan.suggestedDayPlan.map(({ slot, pick }) => (
                   <div
                     key={`${slot}-${pick.food.id}`}
-                    className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#09090B]/80"
+                    className="phoenix-surface phoenix-tilt-card overflow-hidden rounded-2xl"
                   >
                     <div className="relative h-32 w-full">
                       <MediaFrame
@@ -825,7 +1033,7 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
                         scrim
                       />
                       <div className="font-mono-tabular absolute bottom-2.5 left-3 right-3 z-10 flex justify-between text-xs font-bold text-white">
-                        <span className="capitalize text-[#F43F8E]">{slot}</span>
+                        <span className="capitalize text-[#EAD7B7]">{slot}</span>
                         <span>₹{pick.costInr}</span>
                       </div>
                     </div>
@@ -848,18 +1056,18 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
           <div className="grid gap-6 lg:grid-cols-12">
             <div className="phoenix-surface space-y-5 rounded-3xl p-6 lg:col-span-5">
               <div>
-                <p className="text-xs font-semibold text-[#F43F8E]">Private Accountability Group</p>
+                <p className="text-xs font-semibold text-[#D6B98C]">Private Accountability Group</p>
                 <h2 className="mt-1 text-xl font-bold text-[#FAF8F5]">
                   {circleState.activeCircleName}
                 </h2>
-                <p className="mt-1 text-xs text-[#9CA3AF]">
+                <p className="mt-1 text-xs text-[#94A3B8]">
                   Control what your circle sees. Health weights and recovery check-ins remain private to your device unless toggled off.
                 </p>
               </div>
 
-              <div className="flex items-center justify-between rounded-2xl border border-white/[0.08] bg-[#09090B]/75 px-4 py-3 text-xs">
+              <div className="flex items-center justify-between rounded-2xl border border-white/[0.08] bg-[#07080B]/75 px-4 py-3 text-xs">
                 <div>
-                  <span className="text-[#9CA3AF]">Invite Code</span>
+                  <span className="text-[#94A3B8]">Invite Code</span>
                   <div className="font-mono-tabular text-sm font-bold text-[#FAF8F5]">
                     {circleState.inviteCode}
                   </div>
@@ -867,9 +1075,9 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
                 <button
                   type="button"
                   onClick={handleCopyInvite}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/15 bg-[#121318] px-3 text-xs font-semibold text-[#FAF8F5]"
+                  className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/15 bg-[#12151E] px-3 text-xs font-semibold text-[#FAF8F5]"
                 >
-                  <Copy className="h-3.5 w-3.5 text-[#F43F8E]" />
+                  <Copy className="h-3.5 w-3.5 text-[#D6B98C]" />
                   <span>{inviteCopied ? 'Copied' : 'Copy Code'}</span>
                 </button>
               </div>
@@ -884,20 +1092,20 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
                     shareStreakOnly: !circleState.shareStreakOnly,
                   })
                 }
-                className="flex min-h-[56px] w-full items-center justify-between rounded-2xl border border-white/10 bg-[#09090B]/75 px-4 py-3 text-left text-xs"
+                className="flex min-h-[56px] w-full items-center justify-between rounded-2xl border border-white/10 bg-[#07080B]/75 px-4 py-3 text-left text-xs"
               >
                 <div>
                   <div className="font-semibold text-[#FAF8F5]">Share Streaks Only</div>
-                  <div className="text-[11px] text-[#9CA3AF]">
+                  <div className="text-[11px] text-[#94A3B8]">
                     Hides body weight, calories, and soreness from group feed
                   </div>
                 </div>
-                <span className="font-mono-tabular font-bold text-[#F43F8E]">
+                <span className="font-mono-tabular font-bold text-[#D6B98C]">
                   {circleState.shareStreakOnly ? 'PRIVATE' : 'STANDARD'}
                 </span>
               </button>
 
-              <p className="text-[11px] leading-relaxed text-[#6B7280]">
+              <p className="text-[11px] leading-relaxed text-[#64748B]">
                 Sync Scope: Posts and privacy preferences persist locally on this device. Real-time multi-member syncing requires connecting a backend database + WebSocket room service.
               </p>
             </div>
@@ -910,9 +1118,9 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
                     <div key={post.id} className="py-3.5 text-xs">
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-[#FAF8F5]">{post.author}</span>
-                        <span className="font-mono-tabular text-[#F43F8E]">{post.metric}</span>
+                        <span className="font-mono-tabular text-[#EAD7B7]">{post.metric}</span>
                       </div>
-                      <p className="mt-1 text-sm leading-relaxed text-[#D1D5DB]">{post.note}</p>
+                      <p className="mt-1 text-sm leading-relaxed text-[#CBD5E1]">{post.note}</p>
                     </div>
                   ))}
                 </div>
@@ -924,11 +1132,11 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
                   value={circleDraft}
                   onChange={e => setCircleDraft(e.target.value)}
                   placeholder="Share today’s session milestone or encouragement..."
-                  className="min-h-[44px] flex-1 rounded-xl border border-white/10 bg-[#09090B] px-4 text-sm text-[#FAF8F5] placeholder-[#6B7280] outline-none focus:border-[#E11D74]"
+                  className="min-h-[44px] flex-1 rounded-xl border border-white/10 bg-[#07080B] px-4 text-sm text-[#FAF8F5] placeholder-[#64748B] outline-none focus:border-[#D6B98C]"
                 />
                 <button
                   type="submit"
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#E11D74] to-[#BE185D] px-5 text-xs font-semibold text-white"
+                  className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-gradient-to-r from-[#10B981] to-[#059669] px-5 text-xs font-bold text-[#050608] transition hover:brightness-105"
                 >
                   <Send className="h-3.5 w-3.5" />
                   <span>Post</span>
@@ -938,160 +1146,31 @@ export const IntelligenceLabView: React.FC<IntelligenceLabViewProps> = ({
           </div>
         )}
 
-        {activeModule === 'corporate_wellness' && (
-          <div className="space-y-6">
-            <div className="phoenix-surface flex flex-col justify-between gap-4 rounded-3xl p-6 lg:flex-row lg:items-center">
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#34D399]">
-                  <ShieldCheck className="h-4 w-4" />
-                  <span>
-                    Zero Individual Health Exposure · Minimum Cohort k ≥ {corporateAnalytics.kAnonymityThreshold}
-                  </span>
-                </div>
-                <h2 className="text-2xl font-extrabold text-[#FAF8F5]">
-                  Corporate Wellness Intelligence
-                </h2>
-                <p className="max-w-2xl text-xs leading-relaxed text-[#9CA3AF]">
-                  HR sees strictly de-identified departmental participation &amp; ergonomic mobility ratios. Names, weights, injuries, and personal check-in notes are blocked at the schema boundary.
-                </p>
-              </div>
+        {activeModule === 'weekly_report' && (
+          <WeeklyReportCard
+            profile={profile}
+            workoutLogs={workoutLogs}
+            recoveryHistory={recoveryHistory}
+            nutritionLog={nutritionLog}
+            nutritionLogsByDate={nutritionLogsByDate}
+            progressEntries={progressEntries}
+            personalRecords={personalRecords}
+            latestWeeklyReport={latestWeeklyReport}
+            onSaveWeeklyReport={report => onSaveWeeklyReport?.(report)}
+          />
+        )}
 
-              <div className="flex rounded-xl border border-white/15 bg-[#09090B] p-1">
-                <button
-                  type="button"
-                  onClick={() => setCorpViewMode('employee')}
-                  className={`min-h-[40px] rounded-lg px-3.5 text-xs font-semibold whitespace-nowrap transition ${
-                    corpViewMode === 'employee'
-                      ? 'bg-[#E11D74] text-white'
-                      : 'text-[#9CA3AF] hover:text-white'
-                  }`}
-                >
-                  Employee Privacy Controls
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCorpViewMode('hr_aggregate')}
-                  className={`min-h-[40px] rounded-lg px-3.5 text-xs font-semibold whitespace-nowrap transition ${
-                    corpViewMode === 'hr_aggregate'
-                      ? 'bg-[#E11D74] text-white'
-                      : 'text-[#9CA3AF] hover:text-white'
-                  }`}
-                >
-                  HR Aggregate View
-                </button>
-              </div>
-            </div>
-
-            {corpViewMode === 'employee' ? (
-              <div className="grid gap-6 lg:grid-cols-2">
-                <DepthCard className="space-y-4 rounded-3xl p-6">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-[#F43F8E]">
-                    <UserCheck className="h-4 w-4" />
-                    <span>Explicit Consent Firewall</span>
-                  </div>
-                  <h3 className="text-xl font-bold text-[#FAF8F5]">
-                    Your Personal Data Protection Settings
-                  </h3>
-                  <p className="text-xs leading-relaxed text-[#9CA3AF]">
-                    Choose whether your anonymized workout frequency (boolean active/inactive week) may be folded into company cohort totals of 15+ peers. Individual weights, food logs, soreness ratings, and AI chat messages are never shared.
-                  </p>
-
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={corporateConsentOptIn}
-                    onClick={onToggleCorporateConsent}
-                    className={`flex min-h-[60px] w-full items-center justify-between rounded-2xl border px-4 py-3 text-left transition ${
-                      corporateConsentOptIn
-                        ? 'border-[#34D399]/60 bg-[#34D399]/10 text-white'
-                        : 'border-white/15 bg-[#09090B] text-[#D1D5DB]'
-                    }`}
-                  >
-                    <div>
-                      <div className="text-sm font-bold">
-                        {corporateConsentOptIn
-                          ? 'Opted In: Aggregate-Only Contribution'
-                          : 'Opted Out: Private Personal Mode'}
-                      </div>
-                      <div className="text-xs text-[#9CA3AF]">
-                        {corporateConsentOptIn
-                          ? 'Anonymous streak counter included in >=15 peer cohort'
-                          : 'Zero telemetry leaves your personal device workspace'}
-                      </div>
-                    </div>
-                    <span className="font-mono-tabular text-xs font-bold text-[#F43F8E]">
-                      {corporateConsentOptIn ? 'ANON ON' : 'OFF'}
-                    </span>
-                  </button>
-                </DepthCard>
-
-                <div className="phoenix-surface space-y-3 rounded-3xl p-6 text-xs leading-relaxed text-[#9CA3AF]">
-                  <div className="flex items-center gap-2 font-semibold text-[#FAF8F5]">
-                    <Lock className="h-4 w-4 text-[#A855F7]" />
-                    <span>Enterprise Deployment Requirements</span>
-                  </div>
-                  <p>
-                    In this standalone web companion, cohort data below demonstrates the k-anonymity aggregate dashboard layout cleanly.
-                  </p>
-                  <p>
-                    Production enterprise rollout requires SSO authentication (Okta/Workspace SAML), role-based access enforcement on a dedicated server database, and an immutable consent audit log before exposing HR aggregate endpoints.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-                  <div className="phoenix-surface rounded-2xl p-5">
-                    <div className="text-xs text-[#9CA3AF]">Eligible Organization Cohort</div>
-                    <div className="font-mono-tabular mt-1.5 text-2xl font-extrabold text-[#FAF8F5]">
-                      {corporateAnalytics.totalCoveredEmployees}
-                    </div>
-                  </div>
-                  <div className="phoenix-surface rounded-2xl p-5">
-                    <div className="text-xs text-[#9CA3AF]">Aggregate Weekly Active</div>
-                    <div className="font-mono-tabular mt-1.5 text-2xl font-extrabold text-[#34D399]">
-                      {corporateAnalytics.overallParticipationPct}%
-                    </div>
-                  </div>
-                  <div className="phoenix-surface col-span-2 rounded-2xl p-5 sm:col-span-1">
-                    <div className="text-xs text-[#9CA3AF]">Aggregate Recovery Band</div>
-                    <div className="font-mono-tabular mt-1.5 text-lg font-extrabold text-[#F43F8E]">
-                      {corporateAnalytics.avgRecoveryBracket}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="phoenix-surface overflow-x-auto rounded-2xl p-5">
-                  <table className="w-full min-w-[540px] text-left text-xs">
-                    <thead className="border-b border-white/[0.08] text-[#9CA3AF]">
-                      <tr>
-                        <th className="pb-3 font-semibold">Department Cohort (k≥15)</th>
-                        <th className="pb-3 font-semibold">Participants</th>
-                        <th className="pb-3 font-semibold">Weekly Active</th>
-                        <th className="pb-3 font-semibold">Mobility Breaks</th>
-                        <th className="pb-3 font-semibold">Burnout Risk Tier</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/[0.06] font-mono-tabular">
-                      {corporateAnalytics.departments.map(dept => (
-                        <tr key={dept.department}>
-                          <td className="py-3 font-sans font-semibold text-[#FAF8F5]">
-                            {dept.department}
-                          </td>
-                          <td className="py-3 text-[#D1D5DB]">{dept.cohortSize}</td>
-                          <td className="py-3 font-bold text-[#34D399]">{dept.weeklyActivePct}%</td>
-                          <td className="py-3 text-[#FAF8F5]">{dept.avgMobilityBreaksPct}%</td>
-                          <td className="py-3 font-sans font-semibold text-[#F43F8E]">
-                            {dept.burnoutRiskLabel}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-          </div>
+        {activeModule === 'safety_governance' && (
+          <SafetyGovernanceStudio
+            profile={profile}
+            safetyScreening={effectiveScreening}
+            safetyEvaluation={effectiveEvaluation}
+            professionalReviews={professionalReviews}
+            todaysValidation={todaysValidation}
+            nutritionReport={nutritionReport}
+            onOpenSafetyScreening={() => onOpenSafetyScreening?.()}
+            onUpdateProfessionalReview={item => onUpdateProfessionalReview?.(item)}
+          />
         )}
       </section>
 

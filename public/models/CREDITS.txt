@@ -1,0 +1,10 @@
+3D Human Trainer Assets Attribution
+====================================
+
+- trainer-male.glb:
+  Source: https://github.com/wass08/r3f-lipsync-tutorial (MIT License)
+  Original Avatar Framework: Ready Player Me PBR humanoid rig
+
+- trainer-female.glb:
+  Source: https://github.com/mrdoob/three.js (MIT License, examples/models/gltf/Michelle.glb)
+  Original Rig: Mixamo humanoid skeleton with PBR textures

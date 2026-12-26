@@ -2,6 +2,8 @@ import type { Profile, RecoveryCheckin, WorkoutLog, NutritionLog, Meal } from '@
 import { computeRecoveryScore, getRecoveryLabel, generateWhyReasons } from '@/lib/workout-utils';
 import type { Workout } from '@/types/database';
 
+import type { SafetyScreeningEvaluation } from '@/types/safety';
+
 export interface CoachMemoryEntry {
   id: string;
   memory_type: string;
@@ -11,9 +13,10 @@ export interface CoachMemoryEntry {
 
 export const SAFETY_KEYWORDS = [
   'pain', 'injury', 'injured', 'hurt', 'tear', 'torn', 'fracture', 'broken',
-  'pregnant', 'pregnancy', 'medical condition', 'heart', 'chest pain',
-  'dizziness', 'fainting', 'shortness of breath', 'blood', 'swelling',
-  'doctor', 'hospital', 'surgery', 'surgical', 'medication', 'medicine',
+  'pregnant', 'pregnancy', 'postpartum', 'medical condition', 'heart', 'chest',
+  'palpitations', 'dizziness', 'faint', 'syncope', 'shortness of breath', 'blood', 'swelling',
+  'doctor', 'hospital', 'surgery', 'surgical', 'medication', 'medicine', 'beta blocker',
+  'insulin', 'kidney', 'renal', 'eating disorder', 'anorexia', 'bulimia', 'purging',
   'diagnosed', 'diagnosis', 'chronic', 'sick', 'fever', 'nausea', 'vomiting',
 ];
 
@@ -31,9 +34,14 @@ export function generateAriaRecommendation(
   recovery: RecoveryCheckin | null,
   recentLogs: WorkoutLog[],
   workoutName: string | null,
-  memories: CoachMemoryEntry[] = []
+  memories: CoachMemoryEntry[] = [],
+  safetyEvaluation: SafetyScreeningEvaluation | null = null,
 ): string {
   if (!profile) return "Welcome to your transformation journey. Let's get started with today's mission.";
+
+  if (safetyEvaluation?.blocksUnrestrictedTraining) {
+    return `${safetyEvaluation.referralSummary} Gentle breath and light posture awareness only are unlocked until medical clearance is confirmed in your Safety Screen.`;
+  }
 
   const greeting = new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening';
   const name = profile.name?.split(' ')[0] ?? 'there';
@@ -126,11 +134,17 @@ export function generateChatResponse(
   recovery: RecoveryCheckin | null,
   recentLogs: WorkoutLog[],
   nutritionLog: NutritionLog | null = null,
-  memories: CoachMemoryEntry[] = []
+  memories: CoachMemoryEntry[] = [],
+  safetyEvaluation: SafetyScreeningEvaluation | null = null,
+  allergies: string[] = [],
 ): string {
   // Safety check first
   if (isSafetyConcern(question)) {
     return getSafetyResponse();
+  }
+
+  if (safetyEvaluation?.blocksUnrestrictedTraining) {
+    return `Important clinical note: ${safetyEvaluation.referralSummary} While unrestricted exercise and weight-loss deficits remain paused for safety, ask a licensed physician or physiotherapist what daily movements are cleared for you.`;
   }
 
   const name = profile?.name?.split(' ')[0] ?? 'there';
@@ -154,7 +168,8 @@ export function generateChatResponse(
     const proteinInfo = nutritionLog
       ? `You've hit ${nutritionLog.protein_consumed_g}g of ${nutritionLog.protein_target_g}g protein (${proteinPct}%) and completed ${completedMeals}/${nutritionLog.meals?.length ?? 0} meals today.`
       : '';
-    return `Check the Fuel tab for today's meal plan. ${proteinInfo} I've selected meals matching your ${pref} preference. Focus on hitting your protein target — it's the most important metric for your ${profile?.goal?.replace('_', ' ') ?? 'fitness'} goal. You can use "Replace Meal" to swap any meal for an alternative.`;
+    const allergyNote = allergies.length > 0 ? ` All meal suggestions strictly exclude: ${allergies.join(', ')}.` : '';
+    return `Check the Fuel tab for today's ICMR-NIN validated meal plan. ${proteinInfo} Meals match your ${pref} preference.${allergyNote} Focus on hitting your protein and fibre range for your ${profile?.goal?.replace(/_/g, ' ') ?? 'fitness'} goal.`;
   }
 
   if (q.includes('20 minute') || q.includes('only have') || q.includes('no time') || q.includes('short')) {

@@ -1,0 +1,499 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated athlete profile, fitness goals, equipment calibration, missions, and subscription state.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "name": { "type": "string", "maxLength": 80 },
+        "age": { "type": "integer" },
+        "sex": { "type": "string", "enum": ["male", "female", "other"] },
+        "heightCm": { "type": "number" },
+        "weightKg": { "type": "number" },
+        "goal": {
+          "type": "string",
+          "enum": ["fat_loss", "muscle_gain", "strength", "body_recomposition", "glute_leg_development", "athletic_performance", "general_fitness", "healthy_ageing"]
+        },
+        "fitnessLevel": { "type": "string", "enum": ["beginner", "intermediate", "advanced"] },
+        "trainingDaysPerWeek": { "type": "integer" },
+        "workoutDurationMin": { "type": "integer" },
+        "trainingLocation": { "type": "string", "enum": ["gym", "home"] },
+        "availableEquipment": { "type": "array" },
+        "dailyActivity": {
+          "type": "string",
+          "enum": ["sedentary", "light", "moderate", "active", "very_active"]
+        },
+        "sleepDuration": { "type": "string", "maxLength": 24 },
+        "dietaryPreference": {
+          "type": "string",
+          "enum": ["balanced", "vegetarian", "non_vegetarian", "eggetarian", "vegan", "keto", "high_protein"]
+        },
+        "foodPreferences": { "type": "array" },
+        "ketoCarbLimitG": { "type": "integer" },
+        "onboardingCompleted": { "type": "boolean" },
+        "isPro": { "type": "boolean" },
+        "proTestMode": { "type": "boolean" },
+        "subscriptionSku": { "type": "string", "maxLength": 64 },
+        "termsAcceptedVersion": { "type": "string", "maxLength": 32 },
+        "termsAcceptedAtIso": { "type": "string", "maxLength": 64 },
+        "privacyAcceptedVersion": { "type": "string", "maxLength": 32 },
+        "checkoutTermsAcceptedVersion": { "type": "string", "maxLength": 32 },
+        "checkoutTermsAcceptedAtIso": { "type": "string", "maxLength": 64 },
+        "joinedMissionIds": { "type": "array" },
+        "circleName": { "type": "string", "maxLength": 80 },
+        "circleInviteCode": { "type": "string", "maxLength": 24 },
+        "circleShareStreakOnly": { "type": "boolean" },
+        "migratedFromLocalAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "goal", "fitnessLevel", "createdAt", "updatedAt"]
+    },
+    "SubscriptionRecord": {
+      "title": "SubscriptionRecord",
+      "description": "Server-verified user subscription status metadata (written exclusively by verified server-side payment events).",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "plan": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["free", "active", "canceled"] },
+        "sku": { "type": "string", "maxLength": 64 },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "plan", "status", "startedAt", "updatedAt"]
+    },
+    "WorkoutPlan": {
+      "title": "WorkoutPlan",
+      "description": "User-saved adaptive or custom workout plan.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "type": { "type": "string", "maxLength": 40 },
+        "difficulty": { "type": "string", "enum": ["beginner", "intermediate", "advanced"] },
+        "durationMin": { "type": "integer" },
+        "location": { "type": "string", "enum": ["gym", "home"] },
+        "goalCategory": { "type": "string", "maxLength": 40 },
+        "equipment": { "type": "array" },
+        "exercises": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "name", "type", "difficulty", "durationMin", "createdAt", "updatedAt"]
+    },
+    "WorkoutLog": {
+      "title": "WorkoutLog",
+      "description": "Completed workout session and exercise execution history.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "workoutId": { "type": "string", "maxLength": 128 },
+        "workoutName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "completedExercises": { "type": "array" },
+        "durationMin": { "type": "integer" },
+        "difficulty": { "type": "string", "maxLength": 32 },
+        "difficultyFeedback": { "type": "string", "maxLength": 40 },
+        "completionPct": { "type": "integer" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "completedAtIso": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "workoutName", "completedExercises", "completedAtIso", "createdAt"]
+    },
+    "NutritionLog": {
+      "title": "NutritionLog",
+      "description": "Daily meal log, calories, macros, and water consumption record keyed by YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "logDate": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "meals": { "type": "array" },
+        "proteinTargetG": { "type": "number" },
+        "proteinConsumedG": { "type": "number" },
+        "waterTargetMl": { "type": "number" },
+        "waterConsumedMl": { "type": "number" },
+        "caloriesTarget": { "type": "number" },
+        "caloriesConsumed": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "logDate", "meals", "caloriesTarget", "waterTargetMl", "createdAt", "updatedAt"]
+    },
+    "DailyHabits": {
+      "title": "DailyHabits",
+      "description": "Daily meditation, mobility, and movement step count record keyed by YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "habitDate": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "meditationDone": { "type": "boolean" },
+        "meditationMinutes": { "type": "integer" },
+        "mobilityDone": { "type": "boolean" },
+        "stepsCount": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "habitDate", "meditationDone", "mobilityDone", "stepsCount", "updatedAt"]
+    },
+    "DailyUsageRecord": {
+      "title": "DailyUsageRecord",
+      "description": "Daily free-tier coach message counter keyed by YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "usageDate": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "coachMessagesSent": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "usageDate", "coachMessagesSent", "updatedAt"]
+    },
+    "ProgressEntry": {
+      "title": "ProgressEntry",
+      "description": "Body weight and girth measurement log.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "weightKg": { "type": "number" },
+        "bodyFatPct": { "type": "number" },
+        "muscleMassKg": { "type": "number" },
+        "waistCm": { "type": "number" },
+        "chestCm": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "entryDate": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "entryDate", "createdAt"]
+    },
+    "ProgressPhoto": {
+      "title": "ProgressPhoto",
+      "description": "User progress photograph metadata and download/storage reference.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "imageDataUrl": { "type": "string", "maxLength": 450000 },
+        "storagePath": { "type": "string", "maxLength": 240 },
+        "storageBackend": { "type": "string", "enum": ["firebase_storage", "firestore_compressed"] },
+        "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "weightKg": { "type": "number" },
+        "label": { "type": "string", "enum": ["Front", "Side", "Back", "Physique Check"] },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "imageDataUrl", "date", "label", "createdAt"]
+    },
+    "PersonalRecord": {
+      "title": "PersonalRecord",
+      "description": "Logged lift strength personal record and Epley estimated 1RM.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "exerciseName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "weightKg": { "type": "number" },
+        "reps": { "type": "integer" },
+        "estimated1RmKg": { "type": "number" },
+        "achievedAtIso": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "exerciseName", "weightKg", "reps", "estimated1RmKg", "achievedAtIso", "createdAt"]
+    },
+    "RecoveryCheckin": {
+      "title": "RecoveryCheckin",
+      "description": "Daily readiness, sleep, soreness, and stress check-in.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "energy": { "type": "integer" },
+        "sleepQuality": { "type": "integer" },
+        "soreness": { "type": "integer" },
+        "stress": { "type": "integer" },
+        "recoveryScore": { "type": "integer" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "checkinDate": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "energy", "sleepQuality", "soreness", "stress", "recoveryScore", "checkinDate", "createdAt"]
+    },
+    "CoachMessage": {
+      "title": "CoachMessage",
+      "description": "Authenticated user's persistent Aria AI Coach message history.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "role": { "type": "string", "enum": ["user", "aria"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "safety": { "type": "boolean" },
+        "createdAtIso": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "role", "text", "createdAtIso", "createdAt"]
+    },
+    "CoachMemory": {
+      "title": "CoachMemory",
+      "description": "User training preference or coaching memory entry.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "memoryType": { "type": "string", "maxLength": 40 },
+        "memoryKey": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "memoryValue": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memoryType", "memoryKey", "updatedAt"]
+    },
+    "WeeklyReport": {
+      "title": "WeeklyReport",
+      "description": "Gemini-generated weekly AI fitness performance summary.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "generatedAtIso": { "type": "string", "maxLength": 64 },
+        "headline": { "type": "string", "maxLength": 240 },
+        "consistencySummary": { "type": "string", "maxLength": 1200 },
+        "strengthProgress": { "type": "string", "maxLength": 1200 },
+        "nutritionAdherence": { "type": "string", "maxLength": 1200 },
+        "recoveryGuidance": { "type": "string", "maxLength": 1200 },
+        "nextWeekFocus": { "type": "string", "maxLength": 300 },
+        "actionItems": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "generatedAtIso", "headline", "consistencySummary", "createdAt"]
+    },
+    "FormSession": {
+      "title": "FormSession",
+      "description": "Saved Form Guardian camera posture snapshot session.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "exerciseName": { "type": "string", "maxLength": 100 },
+        "postureScore": { "type": "integer" },
+        "repCount": { "type": "integer" },
+        "readinessStatus": { "type": "string", "maxLength": 60 },
+        "cues": { "type": "array" },
+        "createdAtIso": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "exerciseName", "postureScore", "repCount", "createdAtIso", "createdAt"]
+    },
+    "CircleNote": {
+      "title": "CircleNote",
+      "description": "User workout milestone note shared in Social Circles.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "author": { "type": "string", "maxLength": 80 },
+        "note": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "metric": { "type": "string", "maxLength": 120 },
+        "createdAtIso": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "author", "note", "createdAtIso", "createdAt"]
+    },
+    "VideoOverride": {
+      "title": "VideoOverride",
+      "description": "Exercise video admin override and validated biomechanics brief.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "exerciseName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "status": { "type": "string", "maxLength": 40 },
+        "customVideoUrl": { "type": "string", "maxLength": 400 },
+        "briefValidated": { "type": "boolean" },
+        "validatedPromptBrief": { "type": "string", "maxLength": 4000 },
+        "biomechanicalFlags": { "type": "array" },
+        "linkCheckStatus": { "type": "string", "maxLength": 32 },
+        "linkHttpStatus": { "type": "integer" },
+        "updatedAtIso": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "exerciseName", "updatedAtIso", "updatedAt"]
+    },
+    "PhysiqueBlueprint": {
+      "title": "PhysiqueBlueprint",
+      "description": "User-configured AI Physique Architect goal profile, swaps, AI synthesis, nutrition sync marker, and adaptive progression log.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "config": { "type": "object" },
+        "exerciseSwaps": { "type": "object" },
+        "adaptationHistory": { "type": "array" },
+        "aiSynthesis": { "type": "object" },
+        "nutritionSyncedAt": { "type": "string", "maxLength": 64 },
+        "updatedAtIso": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "config", "updatedAtIso", "createdAt", "updatedAt"]
+    },
+    "SafetyScreening": {
+      "title": "SafetyScreening",
+      "description": "PAR-Q+ health clearance, chronic conditions, medication flags, and verified food allergens/intolerances.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "parqChestPain": { "type": "boolean" },
+        "parqDizzinessOrFainting": { "type": "boolean" },
+        "pregnantOrPostpartum": { "type": "boolean" },
+        "recentSurgeryOrAcuteInjury": { "type": "boolean" },
+        "severeJointPain": { "type": "boolean" },
+        "disorderedEatingHistory": { "type": "boolean" },
+        "physicianCleared": { "type": "boolean" },
+        "chronicConditions": { "type": "array" },
+        "medicationFlags": { "type": "array" },
+        "allergiesAndIntolerances": { "type": "array" },
+        "clinicalNotes": { "type": "string", "maxLength": 600 },
+        "screenedAtIso": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "parqChestPain", "parqDizzinessOrFainting", "pregnantOrPostpartum", "physicianCleared", "updatedAt"]
+    },
+    "GovernanceReview": {
+      "title": "GovernanceReview",
+      "description": "Qualified fitness, clinical exercise physiologist, or registered dietitian audit status record.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reviewId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "domain": { "type": "string", "enum": ["workout", "nutrition", "safety"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "status": { "type": "string", "enum": ["pending_review", "approved", "changes_requested"] },
+        "reviewerName": { "type": "string", "maxLength": 100 },
+        "reviewerRole": { "type": "string", "maxLength": 100 },
+        "reviewerCredential": { "type": "string", "maxLength": 120 },
+        "reviewNotes": { "type": "string", "maxLength": 600 },
+        "reviewedAtIso": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "reviewId", "domain", "title", "status", "updatedAt"]
+    },
+    "WearableMetric": {
+      "title": "WearableMetric",
+      "description": "Synced wearable heart rate and daily step record from Health Connect Android, exported wearable data, Web Bluetooth HRM, or manual wearable reading keyed by YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "metricDate": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "restingHrBpm": { "type": "number" },
+        "avgHrBpm": { "type": "number" },
+        "stepsCount": { "type": "integer" },
+        "sourceType": {
+          "type": "string",
+          "enum": ["health_connect_android", "health_export_file", "web_bluetooth_hr", "manual_wearable"]
+        },
+        "deviceName": { "type": "string", "maxLength": 100 },
+        "syncedAtIso": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "metricDate", "sourceType", "syncedAtIso", "updatedAt"]
+    },
+    "ExerciseMastery": {
+      "title": "ExerciseMastery",
+      "description": "User movement study progression and mastery verification state keyed by normalized exerciseKey.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "exerciseKey": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "exerciseName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "cuesViewed": { "type": "boolean" },
+        "slowMoUsed": { "type": "boolean" },
+        "mistakeCompared": { "type": "boolean" },
+        "voiceUsed": { "type": "boolean" },
+        "updatedAtIso": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "exerciseKey", "exerciseName", "cuesViewed", "slowMoUsed", "mistakeCompared", "voiceUsed", "updatedAtIso", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user athlete profile, goals, preferences, missions, and migration marker."
+    },
+    "/users/{userId}/subscriptions/{subId}": {
+      "schema": { "$ref": "#/entities/SubscriptionRecord" },
+      "description": "User subscription status document."
+    },
+    "/users/{userId}/workoutPlans/{planId}": {
+      "schema": { "$ref": "#/entities/WorkoutPlan" },
+      "description": "User saved adaptive workout plans."
+    },
+    "/users/{userId}/workoutLogs/{logId}": {
+      "schema": { "$ref": "#/entities/WorkoutLog" },
+      "description": "Authenticated user's workout and exercise history."
+    },
+    "/users/{userId}/nutritionLogs/{dateKey}": {
+      "schema": { "$ref": "#/entities/NutritionLog" },
+      "description": "Daily nutrition, meal history, and hydration logs."
+    },
+    "/users/{userId}/dailyHabits/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyHabits" },
+      "description": "Daily meditation, mobility, and steps records."
+    },
+    "/users/{userId}/dailyUsage/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyUsageRecord" },
+      "description": "Daily AI Coach message counter."
+    },
+    "/users/{userId}/progressEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/ProgressEntry" },
+      "description": "User body measurement check-ins."
+    },
+    "/users/{userId}/progressPhotos/{photoId}": {
+      "schema": { "$ref": "#/entities/ProgressPhoto" },
+      "description": "User progress photographs metadata."
+    },
+    "/users/{userId}/personalRecords/{prId}": {
+      "schema": { "$ref": "#/entities/PersonalRecord" },
+      "description": "User strength personal records."
+    },
+    "/users/{userId}/recoveryCheckins/{checkinId}": {
+      "schema": { "$ref": "#/entities/RecoveryCheckin" },
+      "description": "User recovery check-ins."
+    },
+    "/users/{userId}/coachMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/CoachMessage" },
+      "description": "User AI coaching chat history."
+    },
+    "/users/{userId}/coachMemories/{memoryKey}": {
+      "schema": { "$ref": "#/entities/CoachMemory" },
+      "description": "User AI coaching preferences and memories."
+    },
+    "/users/{userId}/weeklyReports/{reportId}": {
+      "schema": { "$ref": "#/entities/WeeklyReport" },
+      "description": "User weekly AI fitness reports."
+    },
+    "/users/{userId}/formSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/FormSession" },
+      "description": "User Form Guardian posture analysis records."
+    },
+    "/users/{userId}/circleNotes/{noteId}": {
+      "schema": { "$ref": "#/entities/CircleNote" },
+      "description": "User accountability notes."
+    },
+    "/users/{userId}/videoOverrides/{overrideId}": {
+      "schema": { "$ref": "#/entities/VideoOverride" },
+      "description": "User exercise video overrides and validated briefs."
+    },
+    "/users/{userId}/physiqueBlueprints/{blueprintId}": {
+      "schema": { "$ref": "#/entities/PhysiqueBlueprint" },
+      "description": "User AI Physique Architect configuration, target measurements, exercise swaps, and adaptive logs."
+    },
+    "/users/{userId}/safetyScreenings/{screeningId}": {
+      "schema": { "$ref": "#/entities/SafetyScreening" },
+      "description": "User PAR-Q+ health safety screener, allergies, and clinical clearance."
+    },
+    "/users/{userId}/governanceReviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/GovernanceReview" },
+      "description": "Professional review & certification workflow records."
+    },
+    "/users/{userId}/wearableMetrics/{dateKey}": {
+      "schema": { "$ref": "#/entities/WearableMetric" },
+      "description": "Per-day wearable resting heart rate and step count sync logs."
+    },
+    "/users/{userId}/exerciseMastery/{exerciseKey}": {
+      "schema": { "$ref": "#/entities/ExerciseMastery" },
+      "description": "Per-exercise form study and mastery progression records."
+    }
+  }
+}
